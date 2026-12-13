@@ -1,9 +1,9 @@
 {
-  "version": "1.4.8",
-  "bundle": "app-1.4.8.bundle",
-  "sha256": "ac41eab1551969efa5ac87b924638660840fd2ea36e57209e84b676501746385",
+  "version": "1.4.9",
+  "bundle": "app-1.4.9.bundle",
+  "sha256": "7fe23bd17ad46a3f920ff02142f15a8cefd7502762adbce089b9cf84510c2d4b",
   "minBoot": 1,
-  "notes": "Word-by-word read-along highlight",
+  "notes": "Top-bar menus always on top; search centred like Spotify",
   "date": "2026-12-13",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }

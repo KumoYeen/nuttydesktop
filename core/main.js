@@ -61,7 +61,7 @@ const BAR_CSS = `
 /* overlay scrollbar: the page's own scrollbar is hidden so everything reaches the window edge */
 html{scrollbar-width:none !important}
 html::-webkit-scrollbar{display:none !important;width:0 !important}
-#nd-sb{position:fixed;right:0;width:14px;z-index:2147483640;opacity:0;transition:opacity .35s;-webkit-app-region:no-drag}
+#nd-sb{position:fixed;right:0;width:14px;z-index:110;opacity:0;transition:opacity .35s;-webkit-app-region:no-drag}
 #nd-sb.show,#nd-sb:hover,#nd-sb.drag{opacity:1;transition-duration:.1s}
 #nd-sb i{position:absolute;top:0;right:3px;width:6px;border-radius:6px;background:rgba(255,255,255,.38);transition:width .15s,background-color .15s}
 #nd-sb:hover i,#nd-sb.drag i{width:9px;background:rgba(255,255,255,.55)}
@@ -105,6 +105,13 @@ html::-webkit-scrollbar{display:none !important;width:0 !important}
 .nd-wbw-active .nk-ra__line[data-active]{color:rgba(255,255,255,.42) !important}
 ::highlight(nd-spoken){color:#fff}
 ::highlight(nd-word){color:#fff;background-color:rgba(255,255,255,.16)}
+/* the top bar and everything it opens (account menu, notifications, search) stay above the app's additions */
+.nk-topbar{z-index:125 !important}
+.nk-menu,.nk-notepop,.nk-search-panel,.nk-sheet,[role=dialog],[role=menu],[role=listbox],[aria-modal=true]{z-index:2147483000 !important}
+/* search box centred in the window, like Spotify */
+@media (min-width:1024px){
+  .nk-topbar__search{position:absolute !important;top:50% !important;left:calc(50vw - var(--nd-tb-left,0px)) !important;transform:translate(-50%,-50%) !important;width:min(480px,calc(100vw - var(--nd-tb-left,0px) - 520px)) !important;max-width:none !important;margin:0 !important}
+}
 /* the sidebar never scrolls sideways */
 .nk-sidebar{overflow-x:hidden !important}
 /* the Nutty Audiobooks logo/name doesn't navigate in the app */
@@ -313,7 +320,8 @@ function apply(){
     if(!bar.hasAttribute('data-nd-bar')){bar.dataset.ndPad=parseFloat(getComputedStyle(bar).paddingRight)||0;bar.setAttribute('data-nd-bar','')}
     bar.style.setProperty('padding-right',(+bar.dataset.ndPad+gap()+(gap()?48:6))+'px','important');
     if(strip)strip.remove();
-    W.__nd.h=Math.round(bar.getBoundingClientRect().height);
+    const br=bar.getBoundingClientRect();W.__nd.h=Math.round(br.height);
+    if(document.documentElement.style.getPropertyValue('--nd-tb-left')!==Math.round(br.left)+'px')document.documentElement.style.setProperty('--nd-tb-left',Math.round(br.left)+'px');
   }else{
     if(!strip){strip=document.createElement('div');strip.id='nd-strip';document.documentElement.appendChild(strip)}
     W.__nd.h=36;
