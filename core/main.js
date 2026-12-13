@@ -1,0 +1,580 @@
+// Nutty Audiobooks desktop: an unofficial, personal desktop window for https://nutty-audiobooks.app
+// It loads the real site (your account, Premium, downloads and read-along all come from the site itself).
+const { app, BrowserWindow, Menu, Tray, shell, nativeImage, nativeTheme, session, ipcMain, dialog } = require('electron');
+const { DiscordPresence } = require('./discord');
+const path = require('path');
+const fs = require('fs');
+
+const SITE = process.env.NUTTY_URL || 'https://nutty-audiobooks.app';
+const START = SITE + '/home';
+const SITE_HOST = new URL(SITE).hostname;
+
+// Hosts allowed to open inside the app window (the site itself plus common sign-in / checkout pages).
+// Anything else opens in your normal browser.
+const INSIDE = [SITE_HOST, 'accounts.google.com', 'discord.com', 'appleid.apple.com', 'checkout.stripe.com', 'billing.stripe.com', 'js.stripe.com', 'hooks.stripe.com', 'www.paypal.com'];
+const isInside = (u) => {
+  try {
+    const { hostname, protocol } = new URL(u);
+    if (protocol !== 'https:' && !(protocol === 'http:' && hostname === 'localhost')) return false;
+    return INSIDE.some((h) => hostname === h || hostname.endsWith('.' + h));
+  } catch { return false; }
+};
+const isSite = (u) => { try { const h = new URL(u).hostname; return h === SITE_HOST || h.endsWith('.' + SITE_HOST); } catch { return false; } };
+
+// ---------- saved settings ----------
+const stateFile = () => path.join(app.getPath('userData'), 'window-state.json');
+let state = { width: 1280, height: 820, maximized: false, lastUrl: START, closeToTray: true, zoom: 0, discord: {} };
+const dcfg = () => ({ enabled: false, appId: '', show: 'name', showPaused: false, button: true, ...(state.discord || {}) });
+function loadState() { try { state = { ...state, ...JSON.parse(fs.readFileSync(stateFile(), 'utf8')) }; } catch {} }
+let saveTimer;
+function saveState() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { fs.writeFileSync(stateFile(), JSON.stringify(state)); } catch {} }, 400); }
+
+let win = null, tray = null, quitting = false, playing = false, poller = null, presenceTimer = null;
+const ICON = path.join(__dirname, 'assets', 'icon.png');
+const img = (n) => nativeImage.createFromPath(path.join(__dirname, 'assets', n));
+
+// ---------- only one copy of the app ----------
+if (!app.requestSingleInstanceLock()) { app.quit(); }
+else app.on('second-instance', () => showWindow());
+
+app.setAppUserModelId('app.nutty-audiobooks.desktop');
+
+function showWindow() { if (!win) return createWindow(); if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+
+// Small helpers run inside the page to control whatever audio element the site's player uses.
+const mediaJS = {
+  toggle: `(()=>{const a=[...document.querySelectorAll('audio,video')].find(m=>m.currentSrc);if(!a)return null;a.paused?a.play():a.pause();return !a.paused})()`,
+  back: `(()=>{const a=[...document.querySelectorAll('audio,video')].find(m=>m.currentSrc);if(a)a.currentTime=Math.max(0,a.currentTime-10)})()`,
+  fwd: `(()=>{const a=[...document.querySelectorAll('audio,video')].find(m=>m.currentSrc);if(a)a.currentTime=a.currentTime+10})()`,
+  status: `(()=>{try{window.__nd&&window.__nd.apply&&window.__nd.apply()}catch(e){}const a=[...document.querySelectorAll('audio,video')].find(m=>m.currentSrc);return {has:!!a,playing:!!a&&!a.paused,h:window.__nd&&window.__nd.h,sx:window.__nd&&window.__nd.sx}})()`,
+};
+const run = (js) => (win && !win.isDestroyed() ? win.webContents.executeJavaScript(js, true).catch(() => null) : Promise.resolve(null));
+
+// ---------- Spotify-style title bar ----------
+// The Windows title bar is hidden; the site's own top bar becomes the draggable bar and the
+// minimise / maximise / close buttons are drawn into its right end.
+const BAR_CSS = `
+[data-nd-bar]{-webkit-app-region:drag}
+[data-nd-bar] a,[data-nd-bar] button,[data-nd-bar] input,[data-nd-bar] select,[data-nd-bar] textarea,
+[data-nd-bar] [role=button],[data-nd-bar] [role=search],[data-nd-bar] [role=menu],[data-nd-bar] [tabindex]{-webkit-app-region:no-drag}
+[role=dialog],dialog,[aria-modal=true],[data-nd-ov]{-webkit-app-region:no-drag}
+/* keep Nutty's top bar one piece across the window when the side panel (up next / read-along) is open */
+@media (min-width:1024px){.nk-topbar{right:0 !important}.nk-np{top:var(--topbar-size,60px) !important}}
+#nd-strip{position:fixed;top:0;left:0;right:0;height:var(--nd-h,36px);-webkit-app-region:drag;z-index:2147483646}
+#nd-menu{position:fixed;z-index:2147483647;width:36px;height:36px;border-radius:50%;border:0;padding:0;margin:0;background:transparent;color:#d4d4d8;display:grid;place-items:center;cursor:pointer;-webkit-app-region:no-drag}
+#nd-menu:hover{background:rgba(255,255,255,.1);color:#fff}
+#nd-menu:focus-visible{outline:2px solid #e8a15f;outline-offset:1px}
+`;
+const BAR_JS = `(()=>{
+const W=window;W.__nd=W.__nd||{};
+const gap=()=>{const o=navigator.windowControlsOverlay;if(o&&o.visible){const r=o.getTitlebarAreaRect();return Math.max(0,innerWidth-(r.x+r.width))}return ${process.platform === 'win32' ? 140 : 0}};
+const find=()=>{const s=document.querySelector('button[aria-label="Search books"],button[aria-label*="search" i],input[type=search],input[placeholder*="Search" i]');let el=s;
+  while(el&&el!==document.body){const r=el.getBoundingClientRect();if(r.top<=2&&r.height>=36&&r.height<=120&&r.width>=innerWidth*.5)return el;el=el.parentElement}return null};
+function apply(){
+  const bar=find(),old=document.querySelector('[data-nd-bar]');
+  if(old&&old!==bar){old.removeAttribute('data-nd-bar');old.style.removeProperty('padding-right')}
+  let strip=document.getElementById('nd-strip');
+  if(bar){
+    if(!bar.hasAttribute('data-nd-bar')){bar.dataset.ndPad=parseFloat(getComputedStyle(bar).paddingRight)||0;bar.setAttribute('data-nd-bar','')}
+    bar.style.setProperty('padding-right',(+bar.dataset.ndPad+gap()+(gap()?48:6))+'px','important');
+    if(strip)strip.remove();
+    W.__nd.h=Math.round(bar.getBoundingClientRect().height);
+  }else{
+    if(!strip){strip=document.createElement('div');strip.id='nd-strip';document.documentElement.appendChild(strip)}
+    W.__nd.h=36;
+  }
+  document.documentElement.style.setProperty('--nd-h',W.__nd.h+'px');
+  W.__nd.sx=Math.max(0,innerWidth-gap()-(gap()?50:3));
+  // the app's own menu button (like Spotify's), just left of the window buttons
+  let mb=document.getElementById('nd-menu');
+  if(gap()&&window.ndApp){
+    if(!mb){mb=document.createElement('button');mb.id='nd-menu';mb.type='button';mb.title='App menu (Discord status, zoom, shortcuts)';mb.setAttribute('aria-label','App menu');
+      mb.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+      mb.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const r=mb.getBoundingClientRect();window.ndApp.menu(Math.round(r.left),Math.round(r.bottom+4))});
+      document.documentElement.appendChild(mb)}
+    mb.style.right=(gap()+8)+'px';mb.style.top=Math.max(0,Math.round((W.__nd.h-36)/2))+'px';
+  }else if(mb)mb.remove();
+  // panels that reach the top-right corner (full-screen player, read-along drawer, ...) are moved
+  // down below the bar so the window buttons never cover their controls
+  const g=gap(),H=W.__nd.h;
+  if(g){const e=document.elementsFromPoint(innerWidth-g/2,Math.min(20,H/2))[0];
+    if(e&&e.id!=='nd-strip'&&e.id!=='nd-menu'&&!e.closest('#nd-menu')&&!e.closest('[data-nd-bar]')&&e!==document.body&&e!==document.documentElement){
+      let pick=null,positioned=false,f=e;
+      while(f&&f!==document.body&&f!==document.documentElement){const cs=getComputedStyle(f);
+        if(cs.position==='fixed'||cs.position==='absolute'){positioned=true;if(f.getBoundingClientRect().top<=2)pick=f}
+        f=f.parentElement}
+      if(pick){if(!pick.hasAttribute('data-nd-ov')){pick.setAttribute('data-nd-ov','');const t=parseFloat(getComputedStyle(pick).top);pick.style.setProperty('top',((Number.isFinite(t)?t:0)+H)+'px','important')}}
+      else if(!positioned){let col=e;const bar=document.querySelector('[data-nd-bar]');
+        while(col.parentElement&&col.parentElement!==document.body&&col.parentElement.getBoundingClientRect().top<=2&&!(bar&&col.parentElement.contains(bar)))col=col.parentElement;
+        if(!col.hasAttribute('data-nd-ov')){col.setAttribute('data-nd-ov','');col.style.setProperty('padding-top',((parseFloat(getComputedStyle(col).paddingTop)||0)+H)+'px','important')}}
+    }}
+  return W.__nd.h}
+W.__nd.apply=apply;
+if(!W.__nd.mo){let t=0,last=0;const later=()=>{if(t)return;const wait=Math.max(0,250-(Date.now()-last));t=setTimeout(()=>{t=0;last=Date.now();apply()},wait)};
+  W.__nd.mo=new MutationObserver(later);W.__nd.mo.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','open','hidden','aria-hidden']});
+  addEventListener('resize',later);addEventListener('scroll',later,true);navigator.windowControlsOverlay&&navigator.windowControlsOverlay.addEventListener('geometrychange',later)}
+apply();return {h:W.__nd.h,sx:W.__nd.sx}})()`;
+let barH = 0, barColor = '#000000';
+function applyOverlay() { try { win.setTitleBarOverlay({ color: barColor, symbolColor: '#e4e4e7', height: barH || 58 }); } catch {} }
+function setBarHeight(h) {
+  h = Math.max(32, Math.min(90, Math.round(h || 0)));
+  if (!win || h === barH) return;
+  barH = h; applyOverlay();
+}
+// paint the button area the same colour as the site's bar right next to it
+let sampling = false;
+async function matchBarColor(sx) {
+  if (!win || win.isDestroyed() || sx == null || sampling || !win.isVisible() || win.isMinimized()) return;
+  sampling = true;
+  try {
+    const im = await win.webContents.capturePage({ x: Math.round(sx), y: 3, width: 1, height: 1 });
+    const b = im.toBitmap();
+    if (b.length >= 4) {
+      const hex = '#' + [b[2], b[1], b[0]].map((v) => v.toString(16).padStart(2, '0')).join('');
+      if (hex !== barColor) { barColor = hex; applyOverlay(); }
+    }
+  } catch {} finally { sampling = false; }
+}
+let barCssKey = null;
+function fitTitleBar() {
+  if (!win || win.isDestroyed()) return;
+  if (!barCssKey) { barCssKey = 'pending'; win.webContents.insertCSS(BAR_CSS).then((k) => { barCssKey = k; }).catch(() => { barCssKey = null; }); }
+  run(BAR_JS).then((r) => { if (r) { setBarHeight(r.h - 1); matchBarColor(r.sx); } });
+}
+
+// ---------- taskbar thumbnail buttons (like Spotify's) ----------
+function updateThumbar(has) {
+  if (!win || process.platform !== 'win32') return;
+  if (!has) { win.setThumbarButtons([]); return; }
+  win.setThumbarButtons([
+    { tooltip: 'Back 10 seconds', icon: img('back10.png'), click: () => run(mediaJS.back) },
+    { tooltip: playing ? 'Pause' : 'Play', icon: img(playing ? 'pause.png' : 'play.png'), click: () => run(mediaJS.toggle).then(pollStatus) },
+    { tooltip: 'Forward 10 seconds', icon: img('fwd10.png'), click: () => run(mediaJS.fwd) },
+  ]);
+}
+let lastSig = '';
+async function pollStatus() {
+  const s = await run(mediaJS.status);
+  if (!s) return;
+  playing = s.playing;
+  if (s.h) setBarHeight(s.h - 1);
+  matchBarColor(s.sx);
+  const sig = s.has + ':' + s.playing;
+  if (sig !== lastSig) { lastSig = sig; updateThumbar(s.has); buildTray(); }
+}
+
+// ---------- Discord Rich Presence ----------
+// Reads what the site's player is showing (book, part, current chapter, chapter ticks on the seek bar)
+const NOW_JS = `(()=>{const a=[...document.querySelectorAll('audio,video')].find(m=>m.currentSrc);if(!a)return null;
+const md=navigator.mediaSession&&navigator.mediaSession.metadata;
+const tEl=document.querySelector('.nk-bar__title'),sEl=document.querySelector('.nk-bar__sub');
+const part=((tEl&&tEl.textContent)||(md&&md.title)||'').trim();
+const book=((md&&md.album)||'').trim();
+let chapter=sEl?sEl.textContent.trim():'';if(chapter===book||chapter===part)chapter='';
+const d=Number.isFinite(a.duration)?a.duration:0,t=a.currentTime||0;
+let ticks=[...document.querySelectorAll('.nk-bar .nk-scrub__tick')];if(!ticks.length)ticks=[...document.querySelectorAll('.nk-scrub__tick')];
+const marks=[...new Set(ticks.map(e=>parseFloat(e.style.left)/100*d))].filter(x=>x>0&&x<d).sort((x,y)=>x-y);
+let cs=0,ce=d;for(const x of marks){if(x<=t+0.5)cs=x;else{ce=x;break}}
+let art=null;if(md&&md.artwork){const l=[...md.artwork].filter(x=>x.src&&x.src.length<=256&&/^https:/.test(x.src)).sort((x,y)=>(parseInt(y.sizes)||0)-(parseInt(x.sizes)||0));art=l.length?l[0].src:null}
+return {book,part,chapter,t,d,cs,ce,hasMarks:marks.length>0,rate:a.playbackRate||1,playing:!a.paused&&!a.ended,preview:/\\(preview\\)/i.test(part),art,href:tEl&&tEl.href?tEl.href:location.href}})()`;
+let discordStatus = 'off', settingsWin = null;
+const presence = new DiscordPresence((st) => { discordStatus = st; if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send('discord:status', st); buildTray(); });
+const clip = (s, n = 128) => { s = String(s || '').trim(); if (s.length > n) s = s.slice(0, n - 1) + '…'; return s.length >= 2 ? s : (s ? s + ' ' : undefined); };
+let pausedSince = 0, lastSend = 0, lastKey = '', lastExpect = null, sendTimer = null;
+function buildActivity(n) {
+  const c = dcfg();
+  if (!n || !n.part) return null;
+  if (!n.playing) { pausedSince = pausedSince || Date.now(); if (!c.showPaused || Date.now() - pausedSince > 10 * 60000) return null; }
+  else pausedSince = 0;
+  const book = n.book || n.part;
+  const act = {
+    type: 2, // "Listening to"
+    status_display_type: c.show === 'book' ? 2 : 0,
+    details: clip(book),
+    state: clip((n.playing ? '' : 'Paused · ') + (n.chapter || (n.book ? n.part : ''))) ,
+    assets: {},
+    instance: false,
+  };
+  if (!act.state) delete act.state;
+  if (n.art) { act.assets.large_image = n.art; act.assets.large_text = clip(n.part); }
+  else { act.assets.large_text = clip(n.part); }
+  if (n.playing && n.d > 0) {
+    const rate = n.rate || 1, now = Date.now();
+    const start = n.hasMarks ? n.cs : 0, end = n.hasMarks ? n.ce : n.d;
+    act.timestamps = { start: Math.round(now - ((n.t - start) / rate) * 1000), end: Math.round(now + ((end - n.t) / rate) * 1000) };
+  }
+  if (c.button && /^https:\/\//.test(n.href || '') && !n.preview) act.buttons = [{ label: 'Listen on Nutty Audiobooks', url: n.href.slice(0, 512) }];
+  return act;
+}
+async function presenceTick() {
+  const c = dcfg();
+  if (!c.enabled || !c.appId) { if (discordStatus !== 'off' && discordStatus !== 'no-id') presence.stop(); return; }
+  presence.start(c.appId);
+  const n = await run(NOW_JS);
+  const act = buildActivity(n);
+  // only resend when something meaningful changed (Discord allows ~5 updates per 20 seconds)
+  const key = act ? JSON.stringify([act.details, act.state, act.assets, act.status_display_type, !!act.timestamps, act.buttons]) : 'none';
+  let drift = false;
+  if (act && act.timestamps && lastExpect) drift = Math.abs(act.timestamps.end - lastExpect) > 4000;
+  if (key === lastKey && !drift) return;
+  const wait = Math.max(0, 5000 - (Date.now() - lastSend));
+  clearTimeout(sendTimer);
+  sendTimer = setTimeout(() => {
+    lastSend = Date.now(); lastKey = key; lastExpect = act && act.timestamps ? act.timestamps.end : null;
+    presence.set(act);
+  }, wait);
+}
+function openDiscordSettings() {
+  if (settingsWin && !settingsWin.isDestroyed()) { settingsWin.show(); settingsWin.focus(); return; }
+  settingsWin = new BrowserWindow({
+    width: 520, height: 690, useContentSize: true, resizable: false, minimizable: false, maximizable: false, parent: win || undefined,
+    title: 'Discord status', backgroundColor: '#0b0b0c', icon: ICON, autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, 'settings-preload.js'), contextIsolation: true, sandbox: true },
+  });
+  settingsWin.setMenu(null);
+  settingsWin.loadFile(path.join(__dirname, 'settings.html'));
+  settingsWin.on('closed', () => { settingsWin = null; });
+}
+ipcMain.handle('discord:get', () => ({ ...dcfg(), status: discordStatus }));
+ipcMain.handle('discord:save', (_e, cfg) => {
+  state.discord = { ...dcfg(), ...cfg }; saveState();
+  lastKey = ''; // force a fresh update
+  if (!state.discord.enabled) presence.stop(); else if (!state.discord.appId) { presence.stop(); presence.setStatus('no-id'); } else presence.start(state.discord.appId);
+  presenceTick(); buildTray();
+  return discordStatus;
+});
+ipcMain.handle('open-external', (_e, url) => { if (/^https:\/\//.test(url)) shell.openExternal(url); });
+
+// ---------- themes (user styles, like the Stylus extension) ----------
+const BUILTIN_STYLES = [{ id: 'builtin:spotify-style', name: 'Spotify-style', file: path.join(__dirname, 'themes', 'spotify-style.css') }];
+const stylesDir = () => path.join(app.getPath('userData'), 'styles');
+function sState() {
+  if (!state.styles) state.styles = { user: [], enabled: {} };
+  state.styles.user = state.styles.user || []; state.styles.enabled = state.styles.enabled || {};
+  return state.styles;
+}
+function allStyles() {
+  const s = sState();
+  return [
+    ...BUILTIN_STYLES.map((b) => ({ id: b.id, name: b.name, builtin: true, enabled: !!s.enabled[b.id] })),
+    ...s.user.map((u) => ({ id: u.id, name: u.name, builtin: false, enabled: !!s.enabled[u.id] })),
+  ];
+}
+const safeId = (id) => /^u[a-z0-9]+$/.test(String(id));
+function readCss(id) {
+  const b = BUILTIN_STYLES.find((x) => x.id === id);
+  try { return fs.readFileSync(b ? b.file : path.join(stylesDir(), (safeId(id) ? id : 'x') + '.css'), 'utf8'); } catch { return ''; }
+}
+// Stylus/Stylish exports wrap rules in @-moz-document, which Chromium ignores: unwrap them
+function unwrapMoz(css) {
+  let out = '', i = 0; const re = /@-moz-document[^{]*\{/g; let m;
+  while ((m = re.exec(css))) {
+    out += css.slice(i, m.index);
+    let depth = 1, j = re.lastIndex;
+    while (j < css.length && depth) { if (css[j] === '{') depth++; else if (css[j] === '}') depth--; j++; }
+    out += css.slice(re.lastIndex, j - 1); i = j; re.lastIndex = j;
+  }
+  return out + css.slice(i);
+}
+let previewOverride = null, themesWin = null;
+function combinedCss() {
+  let out = '';
+  for (const st of allStyles()) {
+    const css = previewOverride && previewOverride.id === st.id ? previewOverride.css : (st.enabled ? readCss(st.id) : '');
+    if (css && css.trim()) out += `\n/* ${st.name.replace(/\*\//g, '')} */\n` + unwrapMoz(css);
+  }
+  return out;
+}
+function pushStyles() {
+  if (win && !win.isDestroyed()) { win.webContents.send('styles:set', combinedCss()); setTimeout(fitTitleBar, 250); }
+}
+function stylesChanged() { saveState(); pushStyles(); if (themesWin && !themesWin.isDestroyed()) themesWin.webContents.send('styles:changed'); buildTray(); }
+function setStyleOn(id, on) { sState().enabled[id] = !!on; stylesChanged(); }
+function openThemes() {
+  if (themesWin && !themesWin.isDestroyed()) { themesWin.show(); themesWin.focus(); return; }
+  themesWin = new BrowserWindow({
+    width: 1000, height: 700, minWidth: 760, minHeight: 520, title: 'Themes', backgroundColor: '#0b0b0c', icon: ICON, autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, 'themes-preload.js'), contextIsolation: true, sandbox: true },
+  });
+  themesWin.setMenu(null);
+  themesWin.loadFile(path.join(__dirname, 'themes.html'));
+  themesWin.on('closed', () => { themesWin = null; if (previewOverride) { previewOverride = null; pushStyles(); } });
+}
+ipcMain.on('styles:current', (e) => { e.returnValue = win && e.sender === win.webContents ? combinedCss() : ''; });
+const fromThemes = (e) => themesWin && !themesWin.isDestroyed() && e.sender === themesWin.webContents;
+ipcMain.handle('styles:list', (e) => (fromThemes(e) ? allStyles() : []));
+ipcMain.handle('styles:get', (e, id) => {
+  if (!fromThemes(e)) return null;
+  const st = allStyles().find((x) => x.id === id); if (!st) return null;
+  return { ...st, css: readCss(id) };
+});
+ipcMain.handle('styles:save', (e, { id, name, css, enabled }) => {
+  if (!fromThemes(e)) return null;
+  const s = sState(); fs.mkdirSync(stylesDir(), { recursive: true });
+  name = String(name || 'Untitled style').slice(0, 80);
+  let u = id && s.user.find((x) => x.id === id);
+  if (!u) { u = { id: 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name }; s.user.push(u); if (enabled !== undefined) s.enabled[u.id] = !!enabled; }
+  u.name = name;
+  fs.writeFileSync(path.join(stylesDir(), u.id + '.css'), String(css || ''), 'utf8');
+  stylesChanged();
+  return { id: u.id, name: u.name };
+});
+ipcMain.handle('styles:toggle', (e, id, on) => { if (!fromThemes(e)) return []; setStyleOn(id, on); return allStyles(); });
+ipcMain.handle('styles:delete', (e, id) => {
+  if (!fromThemes(e) || !safeId(id)) return false;
+  const s = sState(); s.user = s.user.filter((x) => x.id !== id); delete s.enabled[id];
+  try { fs.unlinkSync(path.join(stylesDir(), id + '.css')); } catch {}
+  stylesChanged(); return true;
+});
+ipcMain.handle('styles:import', async (e) => {
+  if (!fromThemes(e)) return [];
+  const r = await dialog.showOpenDialog(themesWin, { title: 'Import styles', properties: ['openFile', 'multiSelections'], filters: [{ name: 'CSS styles', extensions: ['css', 'user.css'] }, { name: 'All files', extensions: ['*'] }] });
+  if (r.canceled) return [];
+  const s = sState(), ids = []; fs.mkdirSync(stylesDir(), { recursive: true });
+  for (const f of r.filePaths) {
+    let css = ''; try { css = fs.readFileSync(f, 'utf8'); } catch { continue; }
+    const nm = (css.match(/@name\s+([^\r\n]+)/) || [])[1] || path.basename(f).replace(/(\.user)?\.css$/i, '');
+    const id = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    fs.writeFileSync(path.join(stylesDir(), id + '.css'), css, 'utf8');
+    s.user.push({ id, name: nm.trim().slice(0, 80) }); s.enabled[id] = true; ids.push(id);
+  }
+  stylesChanged(); return ids;
+});
+ipcMain.handle('styles:export', async (e, id, css, name) => {
+  if (!fromThemes(e)) return false;
+  const r = await dialog.showSaveDialog(themesWin, { title: 'Export style', defaultPath: String(name || 'style').replace(/[^\w .-]+/g, '').trim() + '.css', filters: [{ name: 'CSS', extensions: ['css'] }] });
+  if (r.canceled || !r.filePath) return false;
+  try { fs.writeFileSync(r.filePath, String(css || ''), 'utf8'); return true; } catch { return false; }
+});
+ipcMain.handle('styles:preview', (e, p) => {
+  if (!fromThemes(e)) return;
+  previewOverride = p && p.id ? { id: String(p.id), css: String(p.css || '') } : null;
+  pushStyles();
+});
+ipcMain.handle('styles:folder', (e) => { if (!fromThemes(e)) return; fs.mkdirSync(stylesDir(), { recursive: true }); shell.openPath(stylesDir()); });
+ipcMain.handle('styles:confirm', async (e, message) => {
+  if (!fromThemes(e)) return false;
+  const r = await dialog.showMessageBox(themesWin, { type: 'question', buttons: ['OK', 'Cancel'], defaultId: 1, cancelId: 1, message: String(message).slice(0, 300) });
+  return r.response === 0;
+});
+ipcMain.handle('styles:vars', async (e, names) => {
+  if (!fromThemes(e) || !Array.isArray(names)) return [];
+  const list = names.filter((n) => /^--[\w-]+$/.test(n)).slice(0, 60);
+  return (await run(`(()=>{const c=getComputedStyle(document.documentElement);return ${JSON.stringify(list)}.map(n=>c.getPropertyValue(n).trim())})()`)) || [];
+});
+
+// ---------- app menu (the ⋯ button) ----------
+function appMenu() {
+  const wc = win && win.webContents;
+  const zoom = (d) => { if (!wc) return; state.zoom = d === 0 ? 0 : Math.max(-3, Math.min(4, wc.getZoomLevel() + d)); wc.setZoomLevel(state.zoom); saveState(); };
+  return Menu.buildFromTemplate([
+    ...(pendingUpdate ? [{ label: `Restart to update (${pendingUpdate})`, click: () => BOOT.restart() }, { type: 'separator' }] : []),
+    { label: 'Themes', submenu: [
+      ...allStyles().map((st) => ({ label: st.name, type: 'checkbox', checked: st.enabled, click: (m) => setStyleOn(st.id, m.checked) })),
+      { type: 'separator' },
+      { label: 'Manage themes…', accelerator: 'CmdOrCtrl+Shift+T', click: openThemes },
+    ] },
+    { type: 'separator' },
+    { label: 'Discord status settings…', accelerator: 'CmdOrCtrl+,', click: openDiscordSettings },
+    { label: 'Show on Discord', type: 'checkbox', checked: dcfg().enabled && !!dcfg().appId, click: (m) => { if (!dcfg().appId) { openDiscordSettings(); return; } state.discord = { ...dcfg(), enabled: m.checked }; saveState(); if (!m.checked) presence.stop(); lastKey = ''; presenceTick(); buildTray(); } },
+    { type: 'separator' },
+    { label: 'Home', accelerator: 'Alt+Home', click: () => win && win.loadURL(START) },
+    { label: 'Reload', accelerator: 'F5', click: () => wc && wc.reload() },
+    { type: 'separator' },
+    { label: 'Zoom in', accelerator: 'CmdOrCtrl+=', click: () => zoom(0.5) },
+    { label: 'Zoom out', accelerator: 'CmdOrCtrl+-', click: () => zoom(-0.5) },
+    { label: 'Actual size', accelerator: 'CmdOrCtrl+0', click: () => zoom(0) },
+    { label: 'Full screen', accelerator: 'F11', click: () => win && win.setFullScreen(!win.isFullScreen()) },
+    { type: 'separator' },
+    { label: 'Keep playing in the tray when I close the window', type: 'checkbox', checked: state.closeToTray, click: (m) => { state.closeToTray = m.checked; saveState(); buildTray(); } },
+    { type: 'separator' },
+    { type: 'separator' },
+    ...updateMenuItems().filter((i) => !String(i.label).startsWith('Restart to update')),
+    { type: 'separator' },
+    { label: 'Quit', click: () => { quitting = true; app.quit(); } },
+  ]);
+}
+ipcMain.on('app-menu', (e, x, y) => {
+  if (!win || e.sender !== win.webContents || !(isSite(e.sender.getURL()) || e.sender.getURL().startsWith('file:'))) return;
+  appMenu().popup({ window: win, x: Math.round(Number(x) || 0), y: Math.round(Number(y) || 0) });
+});
+
+// ---------- updates (handled by boot.js, Discord-style) ----------
+const BOOT = global.__ndBoot || null;
+let pendingUpdate = null, lastCheckMsg = '';
+async function checkUpdates(manual) {
+  if (!BOOT) { lastCheckMsg = 'Updates are off in this build'; return; }
+  const r = await BOOT.check();
+  if (r.state === 'installed' && r.installed && r.installed !== BOOT.version) {
+    if (pendingUpdate !== r.installed) {
+      pendingUpdate = r.installed;
+      BOOT.notify('Update ready', `Nutty Audiobooks ${r.installed} is ready. Click to restart now, or it'll apply next time you open the app.`, () => BOOT.restart());
+    }
+    lastCheckMsg = `Version ${r.installed} is ready`;
+  } else if (r.state === 'full-download-needed') {
+    lastCheckMsg = `Version ${r.latest} needs a full download`;
+    if (manual && r.page) shell.openExternal(r.page);
+  } else if (r.state === 'up-to-date') lastCheckMsg = 'You have the latest version';
+  else if (r.state === 'not-configured') lastCheckMsg = 'No update source set';
+  else if (r.state === 'error') lastCheckMsg = "Couldn't check for updates";
+  if (manual && BOOT && !pendingUpdate) BOOT.notify('Nutty Audiobooks', lastCheckMsg);
+  buildTray();
+}
+function updateMenuItems() {
+  const items = [];
+  if (pendingUpdate) items.push({ label: `Restart to update (${pendingUpdate})`, click: () => BOOT.restart() });
+  items.push({ label: 'Check for updates', click: () => checkUpdates(true) });
+  items.push({ label: `Version ${BOOT ? BOOT.version : require('./package.json').version}${lastCheckMsg ? ' · ' + lastCheckMsg : ''}`, enabled: false });
+  return items;
+}
+if (BOOT) {
+  app.whenReady().then(() => {
+    const st = BOOT.status;
+    if (st.installed && st.installed === BOOT.version) setTimeout(() => BOOT.notify('Nutty Audiobooks updated', `Now on version ${BOOT.version}.`), 4000);
+    setTimeout(() => checkUpdates(false), 60 * 1000);
+    setInterval(() => checkUpdates(false), 4 * 60 * 60 * 1000);
+  });
+}
+
+// ---------- tray ----------
+function buildTray() {
+  if (!tray) return;
+  tray.setToolTip(playing ? 'Nutty Audiobooks (playing)' : 'Nutty Audiobooks');
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Show Nutty Audiobooks', click: showWindow },
+    { type: 'separator' },
+    { label: playing ? 'Pause' : 'Play', click: () => run(mediaJS.toggle).then(pollStatus) },
+    { label: 'Back 10 seconds', click: () => run(mediaJS.back) },
+    { label: 'Forward 10 seconds', click: () => run(mediaJS.fwd) },
+    { type: 'separator' },
+    { label: 'Show on Discord', type: 'checkbox', checked: dcfg().enabled && !!dcfg().appId, click: (m) => { if (!dcfg().appId) { openDiscordSettings(); buildTray(); return; } state.discord = { ...dcfg(), enabled: m.checked }; saveState(); if (!m.checked) presence.stop(); lastKey = ''; presenceTick(); } },
+    { label: 'Discord status settings…', click: openDiscordSettings },
+    { type: 'separator' },
+    { label: 'Keep playing in the tray when I close the window', type: 'checkbox', checked: state.closeToTray, click: (m) => { state.closeToTray = m.checked; saveState(); } },
+    { type: 'separator' },
+    ...updateMenuItems(),
+    { label: 'Quit', click: () => { quitting = true; app.quit(); } },
+  ]));
+}
+
+// ---------- window ----------
+function createWindow() {
+  win = new BrowserWindow({
+    width: state.width, height: state.height, x: state.x, y: state.y,
+    minWidth: 760, minHeight: 520,
+    backgroundColor: '#000000',
+    title: 'Nutty Audiobooks',
+    icon: ICON,
+    show: false,
+    autoHideMenuBar: true,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#000000', symbolColor: '#e4e4e7', height: 58 },
+    webPreferences: {
+      partition: 'persist:nutty',      // keeps you signed in between launches
+      preload: path.join(__dirname, 'page-preload.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      backgroundThrottling: false,     // smooth playback while minimised
+      spellcheck: false,
+    },
+  });
+  win.setMenu(null);
+  if (state.maximized) win.maximize();
+  win.once('ready-to-show', () => { win.show(); try { global.__ndBoot && global.__ndBoot.markGood(); } catch {} });
+
+  const wc = win.webContents;
+  wc.on('dom-ready', () => { barCssKey = null; fitTitleBar(); });
+  wc.on('did-navigate-in-page', () => setTimeout(fitTitleBar, 200));
+  win.on('leave-full-screen', fitTitleBar);
+  if (state.zoom) wc.on('did-finish-load', () => wc.setZoomLevel(state.zoom));
+
+  const first = isSite(state.lastUrl) ? state.lastUrl : START;
+  win.loadURL(first);
+
+  // remember size/position
+  const rememberBounds = () => {
+    if (!win || win.isDestroyed()) return;
+    state.maximized = win.isMaximized();
+    if (!state.maximized && !win.isMinimized() && !win.isFullScreen()) Object.assign(state, win.getBounds());
+    saveState();
+  };
+  win.on('resize', rememberBounds); win.on('move', rememberBounds);
+  win.on('maximize', rememberBounds); win.on('unmaximize', rememberBounds);
+
+  // remember the page you were on (the site is a single-page app, so watch in-page navigation too)
+  const rememberUrl = (_e, url) => { if (isSite(url) && !/\/(login|signup|logout)/.test(url)) { state.lastUrl = url; saveState(); } };
+  wc.on('did-navigate', rememberUrl);
+  wc.on('did-navigate-in-page', rememberUrl);
+
+  // links: the site stays inside, everything else (Discord invite, outside articles) opens in your browser
+  wc.setWindowOpenHandler(({ url }) => {
+    if (isSite(url)) { win.loadURL(url); return { action: 'deny' }; }
+    if (/^https?:/.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  wc.on('will-navigate', (e, url) => {
+    if (!isInside(url)) { e.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); }
+  });
+
+  // offline / can't reach the site
+  wc.on('did-fail-load', (_e, code, desc, url, isMain) => {
+    if (!isMain || code === -3) return; // -3 = navigation aborted, harmless
+    win.loadFile(path.join(__dirname, 'offline.html'), { query: { url: url || START, why: desc } });
+  });
+
+  // keyboard shortcuts
+  wc.on('before-input-event', (e, i) => {
+    if (i.type !== 'keyDown') return;
+    const k = i.key, ctrl = i.control || i.meta;
+    const act = (fn) => { e.preventDefault(); fn(); };
+    if (i.alt && k === 'ArrowLeft') return act(() => wc.navigationHistory.canGoBack() && wc.navigationHistory.goBack());
+    if (i.alt && k === 'ArrowRight') return act(() => wc.navigationHistory.canGoForward() && wc.navigationHistory.goForward());
+    if (i.alt && k === 'Home') return act(() => win.loadURL(START));
+    if (k === 'F5' || (ctrl && k.toLowerCase() === 'r')) return act(() => wc.reload());
+    if (k === 'F11') return act(() => win.setFullScreen(!win.isFullScreen()));
+    if (ctrl && (k === '=' || k === '+')) return act(() => { state.zoom = Math.min(4, wc.getZoomLevel() + 0.5); wc.setZoomLevel(state.zoom); saveState(); });
+    if (ctrl && k === '-') return act(() => { state.zoom = Math.max(-3, wc.getZoomLevel() - 0.5); wc.setZoomLevel(state.zoom); saveState(); });
+    if (ctrl && k === '0') return act(() => { state.zoom = 0; wc.setZoomLevel(0); saveState(); });
+    if (ctrl && i.shift && k.toLowerCase() === 'i') return act(() => wc.toggleDevTools());
+    if (ctrl && k === ',') return act(openDiscordSettings);
+    if (ctrl && i.shift && k.toLowerCase() === 't') return act(openThemes);
+  });
+  // mouse back/forward side buttons
+  win.on('app-command', (_e, cmd) => {
+    if (cmd === 'browser-backward' && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
+    if (cmd === 'browser-forward' && wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward();
+  });
+
+  // closing: keep playing in the tray if something is playing (like Spotify), otherwise quit
+  win.on('close', async (e) => {
+    if (quitting) return;
+    if (state.closeToTray && playing) { e.preventDefault(); win.hide(); return; }
+  });
+  win.on('closed', () => { win = null; if (!quitting) app.quit(); });
+
+  if (!poller) poller = setInterval(pollStatus, 800);
+  if (!presenceTimer) presenceTimer = setInterval(presenceTick, 2000);
+}
+
+app.whenReady().then(() => {
+  nativeTheme.themeSource = 'dark'; // dark title bar to match the site
+  loadState();
+
+  const ses = session.fromPartition('persist:nutty');
+  // Present as a normal Chrome browser so the site treats this window like any other browser
+  ses.setUserAgent(ses.getUserAgent().replace(/\s(Electron|nutty-audiobooks-desktop)\/\S+/g, ''));
+  ses.setPermissionRequestHandler((_wc, perm, cb) => cb(['fullscreen', 'clipboard-sanitized-write', 'notifications', 'media', 'mediaKeySystem'].includes(perm)));
+
+  try {
+    tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'assets', 'tray.png')).resize({ width: 16, height: 16 }));
+    tray.on('click', showWindow);
+    buildTray();
+  } catch {}
+
+  createWindow();
+});
+
+global.__ndTest = { openThemes: () => openThemes(), openDiscordSettings: () => openDiscordSettings() };
+app.on('before-quit', () => { quitting = true; try { presence.stop(); } catch {} });
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

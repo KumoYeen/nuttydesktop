@@ -1,0 +1,12 @@
+const ResEdit=require('resedit'),PE=require('pe-library'),fs=require('fs');
+const exe=process.argv[2],ico=process.argv[3];
+const data=fs.readFileSync(exe);const e=PE.NtExecutable.from(data,{ignoreCert:true});const res=PE.NtExecutableResource.from(e);
+const icon=ResEdit.Data.IconFile.from(fs.readFileSync(ico));
+const groups=ResEdit.Resource.IconGroupEntry.fromEntries(res.entries);
+ResEdit.Resource.IconGroupEntry.replaceIconsForResource(res.entries,groups[0].id,groups[0].lang,icon.icons.map(i=>i.data));
+const vi=ResEdit.Resource.VersionInfo.fromEntries(res.entries)[0];
+const lang={lang:1033,codepage:1200};
+vi.setStringValues(lang,{ProductName:'Nutty Audiobooks',FileDescription:'Nutty Audiobooks (unofficial desktop app)',OriginalFilename:'Nutty Audiobooks.exe',InternalName:'Nutty Audiobooks',CompanyName:'Personal build'});
+vi.removeStringValue(lang,'LegalCopyright');
+vi.setFileVersion(1,0,0,0,1033);vi.setProductVersion(1,0,0,0,1033);vi.outputToResourceEntries(res.entries);
+res.outputResource(e);fs.writeFileSync(exe,Buffer.from(e.generate()));console.log('icon+version set');

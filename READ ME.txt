@@ -1,0 +1,53 @@
+Nutty Audiobooks desktop (unofficial, personal build) - v1.3
+
+Start: double-click "Nutty Audiobooks.exe". Keep it inside this folder; the other files are what it needs to run.
+Tip: right-click the exe > Pin to taskbar (or Pin to Start).
+Updating: close the app (right-click the tray almond > Quit), then replace the old folder with this one.
+Your sign-in and settings are kept.
+
+What it does
+- Opens nutty-audiobooks.app in its own window. Sign in once and it stays signed in.
+- No Windows title bar: the site's top bar is the title bar (drag it to move the window,
+  double-click it to maximise) and the minimise / maximise / close buttons sit at its right end.
+- The ⋯ button next to the window buttons opens the app menu: Themes, Discord status settings,
+  zoom, reload, full screen, tray behaviour and Quit.
+- When the side panel (Up next / Chapters / Read-along) is open, the top bar stays one piece
+  across the whole window and the panel starts below it.
+- Reopens on the page you were last on, at the same window size.
+- Media keys and the Windows volume flyout control playback.
+- Taskbar preview buttons (hover the taskbar icon): back 10s, play/pause, forward 10s.
+- Closing the window while something is playing keeps it playing in the tray (bottom-right, almond icon).
+- Links to other sites (Discord etc.) open in your normal browser.
+
+Discord status (new in v1.2)
+Shows "Listening to ..." on your Discord profile with the book, current chapter, cover and a
+progress bar for the chapter, like Spotify.
+One-time setup (about a minute):
+  1. Click the ⋯ button (top-right, next to minimise) > Discord status settings. (Or press Ctrl+,)
+  2. Click "Discord Developer Portal", sign in, click New Application, name it "Nutty Audiobooks".
+  3. Copy the Application ID, paste it into the app, tick "Show what I'm listening to on Discord", Save.
+The Discord desktop app must be open. Turn it on or off any time from the tray menu ("Show on Discord").
+
+Themes (new in v1.3)
+Restyle the site with your own CSS, like the Stylus / Stylish browser extensions.
+  ⋯ > Themes > Manage themes…  (or Ctrl+Shift+T)
+- Switch styles on and off from the list (or straight from ⋯ > Themes).
+- New style: write CSS with a live preview while you type; Ctrl+S saves.
+- Import .css: load styles from files (Stylus exports work; @-moz-document wrappers are handled).
+- Export / Duplicate / Delete, and "Open styles folder" if you prefer your own editor.
+- "Handy variables" lists Nutty's colour and size settings (e.g. --paper-1, --ink-0, --accent).
+- Built-in "Spotify-style" theme (off by default): Spotify's layout and shapes in Nutty's own colours.
+
+Shortcuts
+  Alt+Left / Alt+Right  back / forward (mouse side buttons work too)
+  Alt+Home              home page
+  F5 or Ctrl+R          reload
+  Ctrl + / - / 0        zoom in / out / reset
+  Ctrl+,                Discord status settings
+  Ctrl+Shift+T          Themes
+  F11                   full screen
+
+Windows may show "Windows protected your PC" the first time, because this app isn't code-signed.
+Click "More info" > "Run anyway".
+
+To remove: delete this folder, and the folder %APPDATA%\Nutty Audiobooks (sign-in and settings).

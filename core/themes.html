@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Themes</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'self'">
+<style>
+:root{--bg:#0b0b0c;--p1:#141416;--p2:#1c1c1f;--line:#2a2a2e;--ink:#fafafa;--mute:#a1a1aa;--acc:#e8a15f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+.app{display:grid;grid-template-columns:260px minmax(0,1fr);height:100%}
+aside{border-right:1px solid var(--line);display:flex;flex-direction:column;background:var(--p1)}
+aside h1{font-size:18px;margin:18px 16px 4px}
+aside p{color:var(--mute);margin:0 16px 12px;font-size:13px}
+.list{flex:1;overflow:auto;padding:4px 8px}
+.it{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer}
+.it:hover{background:var(--p2)}
+.it.sel{background:#26262b}
+.it .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it small{display:block;color:var(--mute);font-size:12px}
+.sw{position:relative;width:36px;height:20px;flex:none}
+.sw input{appearance:none;margin:0;width:36px;height:20px;border-radius:10px;background:#3f3f46;cursor:pointer;transition:background .15s}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
+.sw input:checked{background:var(--acc)}
+.sw input:checked::after{left:19px}
+.sw input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.foot{display:grid;gap:6px;padding:10px 12px 14px;border-top:1px solid var(--line)}
+.foot .row{display:flex;gap:6px}
+button{height:34px;padding:0 14px;border-radius:17px;border:1px solid #3a3a40;background:none;color:var(--ink);font:600 13px "Segoe UI",sans-serif;cursor:pointer;white-space:nowrap}
+button:hover{border-color:#71717a}
+button.main{background:var(--ink);color:#000;border-color:var(--ink)}
+button.danger:hover{border-color:#f87171;color:#fca5a5}
+button:disabled{opacity:.4;cursor:default}
+.foot .row button{flex:1}
+.link{border:0;padding:0;height:auto;color:var(--mute);font-weight:500;text-align:left}
+.link:hover{color:var(--ink)}
+main{display:flex;flex-direction:column;height:100%}
+.head{display:flex;gap:8px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.head input{flex:1 1 200px;height:36px;border-radius:8px;border:1px solid #3a3a40;background:#000;color:var(--ink);padding:0 12px;font:600 15px "Segoe UI",sans-serif}
+.head input:focus,textarea:focus{outline:2px solid var(--acc);border-color:transparent}
+.note{padding:8px 14px;background:#1f1a12;color:#f5d0a9;font-size:13px;display:none}
+.note.show{display:block}
+textarea{flex:1;margin:0;border:0;resize:none;background:#050505;color:#e4e4e7;padding:14px 16px;font:13px/1.55 "Cascadia Code",Consolas,monospace;tab-size:2;white-space:pre;overflow:auto}
+.bar{display:flex;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid var(--line);flex-wrap:wrap}
+.bar label{display:flex;gap:6px;align-items:center;color:var(--mute);cursor:pointer}
+.bar .sp{flex:1}
+.msg{color:var(--mute);font-size:13px}
+details{border-top:1px solid var(--line);background:var(--p1)}
+summary{padding:9px 14px;cursor:pointer;color:var(--mute);font-weight:600}
+.vars{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 12px;padding:0 14px 12px;max-height:180px;overflow:auto}
+.vars button{display:flex;align-items:center;gap:8px;height:28px;border:0;border-radius:6px;padding:0 6px;font:12px Consolas,monospace;color:#d4d4d8;text-align:left}
+.vars button:hover{background:var(--p2)}
+.vars i{width:14px;height:14px;border-radius:3px;border:1px solid #444;flex:none}
+.empty{flex:1;display:grid;place-items:center;color:var(--mute);text-align:center;padding:30px}
+</style></head>
+<body>
+<div class="app">
+<aside>
+  <h1>Themes</h1>
+  <p>Restyle Nutty Audiobooks with your own CSS. Switch styles on and off any time.</p>
+  <div class="list" id="list" role="list"></div>
+  <div class="foot">
+    <div class="row"><button id="new">New style</button><button id="import">Import .css</button></div>
+    <button class="link" id="folder">Open styles folder</button>
+  </div>
+</aside>
+<main id="ed">
+  <div class="head">
+    <input id="name" aria-label="Style name" placeholder="Style name">
+    <button id="dup">Duplicate</button><button id="export">Export…</button><button class="danger" id="del">Delete</button>
+  </div>
+  <div class="note" id="note">This is a built-in theme. Click Duplicate to make your own editable copy.</div>
+  <textarea id="css" spellcheck="false" aria-label="CSS"></textarea>
+  <details><summary>Handy variables (click to insert)</summary><div class="vars" id="vars"></div></details>
+  <div class="bar">
+    <label><input type="checkbox" id="live" checked> Live preview while typing</label>
+    <span class="msg" id="msg"></span><span class="sp"></span>
+    <button id="revert">Revert</button><button class="main" id="save">Save</button>
+  </div>
+</main>
+</div>
+<script src="themes.js"></script>
+</body></html>

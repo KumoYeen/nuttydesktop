@@ -1,0 +1,8 @@
+{
+  "name": "nutty-audiobooks-desktop",
+  "productName": "Nutty Audiobooks",
+  "version": "1.4.0",
+  "description": "Unofficial personal desktop window for nutty-audiobooks.app",
+  "main": "main.js",
+  "private": true
+}

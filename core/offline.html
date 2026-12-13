@@ -1,0 +1,9 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Nutty Audiobooks</title>
+<style>html,body{height:100%;margin:0;background:#000;color:#fafafa;font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+body{display:grid;place-items:center;text-align:center}h1{font-size:22px;margin:0 0 6px}p{color:#a1a1aa;margin:0 0 22px}
+button{font:600 15px "Segoe UI",sans-serif;background:#fff;color:#000;border:0;border-radius:22px;height:44px;padding:0 26px;cursor:pointer}
+small{display:block;margin-top:16px;color:#52525b}</style></head>
+<body><div><h1>Can't reach Nutty Audiobooks</h1><p>Check your internet connection, then try again.</p><button id="r">Try again</button><small id="w"></small></div>
+<script>const q=new URLSearchParams(location.search);document.getElementById('w').textContent=q.get('why')||'';
+const go=()=>{location.href=q.get('url')||'https://nutty-audiobooks.app/home'};document.getElementById('r').onclick=go;
+addEventListener('online',go);setInterval(()=>{if(navigator.onLine)fetch(q.get('url')||'https://nutty-audiobooks.app/',{mode:'no-cors',cache:'no-store'}).then(go).catch(()=>{})},15000);</script></body></html>

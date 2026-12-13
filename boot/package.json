@@ -1,0 +1,1 @@
+{ "name": "nutty-audiobooks-desktop", "productName": "Nutty Audiobooks", "version": "1.0.0", "main": "boot.js", "private": true }

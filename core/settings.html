@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Discord status</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'self'">
+<style>
+html,body{margin:0;background:#0b0b0c;color:#fafafa;font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+body{padding:22px 24px}
+h1{font-size:20px;margin:0 0 4px}
+p{color:#a1a1aa;margin:0 0 14px}
+label.row{display:flex;gap:10px;align-items:center;margin:12px 0;cursor:pointer}
+input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:#e8a15f}
+.field{margin:16px 0}
+.field b{display:block;margin-bottom:6px}
+input[type=text]{width:100%;box-sizing:border-box;height:40px;border-radius:8px;border:1px solid #3a3a40;background:#000;color:#fafafa;padding:0 12px;font:15px "Segoe UI",sans-serif}
+input[type=text]:focus{outline:2px solid #e8a15f;border-color:transparent}
+ol{color:#d4d4d8;padding-left:20px;margin:6px 0 0}
+ol li{margin:3px 0}
+a{color:#f0b47d;cursor:pointer;text-decoration:underline}
+.st{display:flex;align-items:center;gap:8px;margin-top:14px;padding:10px 12px;border-radius:8px;background:#18181b;color:#d4d4d8}
+.dot{width:9px;height:9px;border-radius:50%;background:#71717a;flex:none}
+.dot.ok{background:#4ade80}.dot.warn{background:#fbbf24}.dot.bad{background:#f87171}
+.btns{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+button{height:38px;padding:0 18px;border-radius:19px;border:1px solid #3a3a40;background:none;color:#fafafa;font:600 14px "Segoe UI",sans-serif;cursor:pointer}
+button.main{background:#fafafa;color:#000;border-color:#fafafa}
+fieldset{border:0;padding:0;margin:14px 0 0}
+legend{font-weight:700;margin-bottom:4px;padding:0}
+</style></head>
+<body>
+<h1>Discord status</h1>
+<p>Show the book and chapter you're listening to on your Discord profile, like Spotify does.</p>
+<label class="row"><input type="checkbox" id="on"> Show what I'm listening to on Discord</label>
+
+<div class="field"><b>Discord Application ID</b>
+<input type="text" id="id" inputmode="numeric" placeholder="e.g. 1234567890123456789" spellcheck="false">
+<ol>
+  <li>Open the <a id="portal">Discord Developer Portal</a> and sign in.</li>
+  <li>Click <b style="display:inline">New Application</b> and name it <b style="display:inline">Nutty Audiobooks</b>. That name is what Discord shows ("Listening to Nutty Audiobooks").</li>
+  <li>Copy the <b style="display:inline">Application ID</b> from the General Information page and paste it here.</li>
+</ol>
+</div>
+
+<fieldset><legend>Your status line shows</legend>
+<label class="row"><input type="radio" name="show" value="name"> Listening to Nutty Audiobooks</label>
+<label class="row"><input type="radio" name="show" value="book"> Listening to the book's title (e.g. Listening to Shadow Slave)</label>
+</fieldset>
+<label class="row"><input type="checkbox" id="paused"> Keep showing it while paused</label>
+<label class="row"><input type="checkbox" id="button"> Add a "Listen on Nutty Audiobooks" button for friends</label>
+
+<div class="st"><span class="dot" id="dot"></span><span id="st">…</span></div>
+<div class="btns"><button id="close">Close</button><button class="main" id="save">Save</button></div>
+<script src="settings.js"></script>
+</body></html>
