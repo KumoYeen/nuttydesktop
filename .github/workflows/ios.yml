@@ -1,0 +1,63 @@
+name: Build iOS app (unsigned IPA)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Bundle the shared page features into the app
+        run: |
+          VER=$(python3 -c "import json;print(json.load(open('core/package.json'))['version'])")
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          mkdir -p ios/Resources/web
+          cp core/page/nd.js core/page/nd.css core/themes/spotify-style.css ios/Resources/web/
+          cp core/assets/icon-128.png ios/Resources/web/almond-logo.png
+
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        working-directory: ios
+        run: |
+          xcodebuild -project NuttyAudiobooks.xcodeproj -target Nutty -configuration Release -sdk iphoneos \
+            MARKETING_VERSION="$VER" ND_FEATURES_VERSION="$VER" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 60
+          test -d build/Release-iphoneos/Nutty.app
+
+      - name: Package the IPA
+        run: |
+          mkdir -p Payload
+          cp -R ios/build/Release-iphoneos/Nutty.app Payload/
+          zip -qry "Nutty-Audiobooks-iOS-$VER.ipa" Payload
+          ls -la *.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nutty-Audiobooks-iOS-${{ env.VER }}
+          path: Nutty-Audiobooks-iOS-*.ipa
+
+      - name: Publish to a GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ios-v$VER"
+          NOTES="Unsigned IPA for sideloading (AltStore, SideStore, Sideloadly). Page features update themselves from this repository."
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "iOS $VER" --notes "$NOTES" --latest=false
+          gh release upload "$TAG" "Nutty-Audiobooks-iOS-$VER.ipa" --clobber
