@@ -260,6 +260,15 @@ function wbwTick(){
 function wbwStart(){if(W.__nd.wbwLoop)return;W.__nd.wbwLoop=1;
   const loop=()=>{try{wbwTick()}catch(e){}if(document.querySelector('.nk-ra__lines'))requestAnimationFrame(loop);else{wbwClear();W.__nd.wbwLoop=0}};
   requestAnimationFrame(loop)}
+// pressing play brings the read-along back to the narrator if you scrolled away
+if(!W.__nd.raPlayHook){W.__nd.raPlayHook=1;
+  document.addEventListener('play',e=>{if(!e.target||e.target.tagName!=='AUDIO'&&e.target.tagName!=='VIDEO')return;
+    setTimeout(()=>{const jump=document.querySelector('.nk-ra__jump');
+      if(jump&&jump.getClientRects().length&&getComputedStyle(jump).visibility!=='hidden'){jump.click();return}
+      const line=document.querySelector('.nk-ra__line[data-active]');if(!line)return;
+      let box=line.parentElement;while(box&&box!==document.body){const cs=getComputedStyle(box);if(/(auto|scroll)/.test(cs.overflowY)&&box.scrollHeight>box.clientHeight)break;box=box.parentElement}
+      const r=line.getBoundingClientRect(),v=box&&box!==document.body?box.getBoundingClientRect():{top:0,bottom:innerHeight};
+      if(r.bottom<v.top+40||r.top>v.bottom-40)line.scrollIntoView({block:'center',behavior:'smooth'})},120)},true)}
 // app settings live in the profile-picture dropdown
 function ensureAcct(){const btn=document.querySelector('[aria-label="Account menu"]');
   if(!btn||btn.getAttribute('aria-expanded')!=='true')return;

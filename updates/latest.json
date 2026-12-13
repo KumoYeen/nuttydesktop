@@ -1,9 +1,9 @@
 {
-  "version": "1.4.11",
-  "bundle": "app-1.4.11.bundle",
-  "sha256": "3edab8e3ec0ae402304f3d2b07ccc4e25068f6b93aefbe8e9d5bc763180dd390",
+  "version": "1.4.12",
+  "bundle": "app-1.4.12.bundle",
+  "sha256": "f0b26999ac236848d181973703fca6adfb812be9d50412c403dd85ee8b0529ec",
   "minBoot": 1,
-  "notes": "Sidebar links and page changes shrink full-window read-along",
+  "notes": "Pressing play jumps the read-along back to the narrator",
   "date": "2026-12-13",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }
