@@ -112,6 +112,12 @@ html::-webkit-scrollbar{display:none !important;width:0 !important}
 @media (min-width:1024px){
   .nk-topbar__search{position:absolute !important;top:50% !important;left:calc(50vw - var(--nd-tb-left,0px)) !important;transform:translate(-50%,-50%) !important;width:min(480px,calc(100vw - var(--nd-tb-left,0px) - 520px)) !important;max-width:none !important;margin:0 !important}
 }
+/* desktop-app section in the profile dropdown */
+#nd-acct{border-top:1px solid var(--rule-edge,#383838);margin-top:6px;padding-top:6px}
+#nd-acct .nd-acct-head{padding:6px 12px 4px;font-size:11px;letter-spacing:.02em;color:var(--ink-3,#808080)}
+#nd-acct .nd-acct-item{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:36px;padding:8px 12px;border-radius:6px;text-align:left;background:none;border:0;color:inherit;font:inherit;font-size:14px;cursor:pointer}
+#nd-acct .nd-acct-item:hover,#nd-acct .nd-acct-item:focus-visible{background:var(--hover-fill,#ffffff0f);outline:none}
+#nd-acct .nd-acct-item small{color:var(--ink-3,#808080);font-size:11px}
 /* the sidebar never scrolls sideways */
 .nk-sidebar{overflow-x:hidden !important}
 /* the Nutty Audiobooks logo/name doesn't navigate in the app */
@@ -250,6 +256,23 @@ function wbwTick(){
 function wbwStart(){if(W.__nd.wbwLoop)return;W.__nd.wbwLoop=1;
   const loop=()=>{try{wbwTick()}catch(e){}if(document.querySelector('.nk-ra__lines'))requestAnimationFrame(loop);else{wbwClear();W.__nd.wbwLoop=0}};
   requestAnimationFrame(loop)}
+// app settings live in the profile-picture dropdown
+function ensureAcct(){const btn=document.querySelector('[aria-label="Account menu"]');
+  if(!btn||btn.getAttribute('aria-expanded')!=='true')return;
+  let menu=null;const cid=btn.getAttribute('aria-controls');if(cid)menu=document.getElementById(cid);
+  if(!menu){let p=btn.parentElement;for(let i=0;p&&i<4&&!menu;i++,p=p.parentElement)menu=p.querySelector('.nk-menu,[role=menu]')}
+  if(!menu)menu=document.querySelector('.nk-menu--drop,[role=menu],.nk-menu');
+  if(!menu||menu.querySelector('#nd-acct'))return;
+  const sec=document.createElement('div');sec.id='nd-acct';sec.setAttribute('role','group');sec.setAttribute('aria-label','Desktop app');
+  const head=document.createElement('div');head.className='nd-acct-head';head.textContent='Desktop app'+(W.__nd.appVersion?' · v'+W.__nd.appVersion:'');sec.appendChild(head);
+  const item=(label,act,hint)=>{const b=document.createElement('button');b.type='button';b.className='nk-menu__item nd-acct-item';b.setAttribute('role','menuitem');
+    const l=document.createElement('span');l.textContent=label;b.appendChild(l);if(hint){const h=document.createElement('small');h.textContent=hint;b.appendChild(h)}
+    b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const r=b.getBoundingClientRect();
+      try{if(act==='ra')W.__nd.toggleRaFull();else if(window.ndApp)window.ndApp.action(act,Math.round(r.left),Math.round(r.bottom))}catch(_){}
+      try{if(btn.getAttribute('aria-expanded')==='true')btn.click()}catch(_){}});
+    return b};
+  sec.append(item('App settings…','menu'),item('Themes…','themes','Ctrl+Shift+T'),item('Discord status…','discord','Ctrl+,'),item('Read-along full window','ra','F10'),item('Check for updates','updates'));
+  menu.appendChild(sec)}
 // overlay scrollbar for the page (sits on top of the content, fades out when idle)
 function ensureSb(){
   if(W.__nd.sbUpdate){W.__nd.sbUpdate();return}
@@ -309,6 +332,7 @@ function ensureGrip(){
 }
 function apply(){
   try{ensureGrip()}catch(e){}
+  try{ensureAcct()}catch(e){}
   try{if(wbwOn&&document.querySelector('.nk-ra__lines'))wbwStart()}catch(e){}
   try{ensureRa()}catch(e){}
   try{ensureSb()}catch(e){}
@@ -318,7 +342,8 @@ function apply(){
   let strip=document.getElementById('nd-strip');
   if(bar){
     if(!bar.hasAttribute('data-nd-bar')){bar.dataset.ndPad=parseFloat(getComputedStyle(bar).paddingRight)||0;bar.setAttribute('data-nd-bar','')}
-    bar.style.setProperty('padding-right',(+bar.dataset.ndPad+gap()+(gap()?48:6))+'px','important');
+    const needMenu=gap()&&!document.querySelector('[aria-label="Account menu"]');
+    bar.style.setProperty('padding-right',(+bar.dataset.ndPad+gap()+(needMenu?48:6))+'px','important');
     if(strip)strip.remove();
     const br=bar.getBoundingClientRect();W.__nd.h=Math.round(br.height);
     if(document.documentElement.style.getPropertyValue('--nd-tb-left')!==Math.round(br.left)+'px')document.documentElement.style.setProperty('--nd-tb-left',Math.round(br.left)+'px');
@@ -327,10 +352,11 @@ function apply(){
     W.__nd.h=36;
   }
   document.documentElement.style.setProperty('--nd-h',W.__nd.h+'px');
-  W.__nd.sx=Math.max(0,innerWidth-gap()-(gap()?50:3));
+  const hasAcct=!!document.querySelector('[aria-label="Account menu"]');
+  W.__nd.sx=Math.max(0,innerWidth-gap()-(gap()&&!hasAcct?50:3));
   // the app's own menu button (like Spotify's), just left of the window buttons
   let mb=document.getElementById('nd-menu');
-  if(gap()&&window.ndApp){
+  if(gap()&&window.ndApp&&!hasAcct){
     if(!mb){mb=document.createElement('button');mb.id='nd-menu';mb.type='button';mb.title='App menu (Discord status, zoom, shortcuts)';mb.setAttribute('aria-label','App menu');
       mb.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
       mb.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const r=mb.getBoundingClientRect();window.ndApp.menu(Math.round(r.left),Math.round(r.bottom+4))});
@@ -354,7 +380,7 @@ function apply(){
   return W.__nd.h}
 W.__nd.apply=apply;
 if(!W.__nd.mo){let t=0,last=0;const later=()=>{if(t)return;const wait=Math.max(0,250-(Date.now()-last));t=setTimeout(()=>{t=0;last=Date.now();apply()},wait)};
-  W.__nd.mo=new MutationObserver(later);W.__nd.mo.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','open','hidden','aria-hidden']});
+  W.__nd.mo=new MutationObserver(later);W.__nd.mo.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','open','hidden','aria-hidden','aria-expanded']});
   addEventListener('resize',later);addEventListener('scroll',later,true);navigator.windowControlsOverlay&&navigator.windowControlsOverlay.addEventListener('geometrychange',later)}
 apply();return {h:W.__nd.h,sx:W.__nd.sx}})()`;
 let barH = 0, barColor = '#000000';
@@ -386,7 +412,7 @@ let barCssKey = null;
 function fitTitleBar() {
   if (!win || win.isDestroyed()) return;
   if (!barCssKey) { barCssKey = 'pending'; win.webContents.insertCSS(BAR_CSS).then((k) => { barCssKey = k; }).catch(() => { barCssKey = null; }); }
-  run(BAR_JS).then((r) => { if (r) { setBarHeight(r.h - 1); matchBarColor(r.sx); } run(`window.__nd&&window.__nd.setWbw(${state.wbw !== false})`); });
+  run(BAR_JS).then((r) => { if (r) { setBarHeight(r.h - 1); matchBarColor(r.sx); } run(`window.__nd&&window.__nd.setWbw(${state.wbw !== false});if(window.__nd)window.__nd.appVersion=${JSON.stringify(BOOT ? BOOT.version : require('./package.json').version)}`); });
 }
 
 // ---------- taskbar thumbnail buttons (like Spotify's) ----------
@@ -680,6 +706,13 @@ function appMenu() {
     { label: 'Quit', click: () => { quitting = true; app.quit(); } },
   ]);
 }
+ipcMain.on('app-action', (e, name, x, y) => {
+  if (!win || e.sender !== win.webContents || !(isSite(e.sender.getURL()) || e.sender.getURL().startsWith('file:'))) return;
+  if (name === 'menu') appMenu().popup({ window: win, x: Math.round(Number(x) || 0), y: Math.round(Number(y) || 0) });
+  else if (name === 'themes') openThemes();
+  else if (name === 'discord') openDiscordSettings();
+  else if (name === 'updates') checkUpdates(true);
+});
 ipcMain.on('app-menu', (e, x, y) => {
   if (!win || e.sender !== win.webContents || !(isSite(e.sender.getURL()) || e.sender.getURL().startsWith('file:'))) return;
   appMenu().popup({ window: win, x: Math.round(Number(x) || 0), y: Math.round(Number(y) || 0) });

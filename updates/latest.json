@@ -1,9 +1,9 @@
 {
-  "version": "1.4.9",
-  "bundle": "app-1.4.9.bundle",
-  "sha256": "7fe23bd17ad46a3f920ff02142f15a8cefd7502762adbce089b9cf84510c2d4b",
+  "version": "1.4.10",
+  "bundle": "app-1.4.10.bundle",
+  "sha256": "23a935be229d795021aeae62614e803d3adda8eae4f975a8e71608a63e501d02",
   "minBoot": 1,
-  "notes": "Top-bar menus always on top; search centred like Spotify",
+  "notes": "App settings moved into the profile-picture dropdown",
   "date": "2026-12-13",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }
