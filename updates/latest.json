@@ -1,9 +1,9 @@
 {
-  "version": "1.5.1",
-  "bundle": "app-1.5.1.bundle",
-  "sha256": "8b23f69b67156d982614c96937080acf002ed6542feef92371038d9189866288",
+  "version": "1.5.2",
+  "bundle": "app-1.5.2.bundle",
+  "sha256": "271f86b1b930460662c0e7a26d698ef04fb53a55dfda093dadfc49c2f3fce63d",
   "minBoot": 1,
-  "notes": "Shared page features (desktop + iOS)",
+  "notes": "Find in read-along: Ctrl+F (Cmd+F on Mac) or the magnifier button searches the whole read-along, with next/previous and play-from-here.",
   "date": "2026-12-13",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }

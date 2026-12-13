@@ -83,3 +83,24 @@ html::-webkit-scrollbar{display:none !important;width:0 !important}
 #nd-menu{position:fixed;z-index:2147483647;width:36px;height:36px;border-radius:50%;border:0;padding:0;margin:0;background:transparent;color:#d4d4d8;display:grid;place-items:center;cursor:pointer;-webkit-app-region:no-drag}
 #nd-menu:hover{background:rgba(255,255,255,.1);color:#fff}
 #nd-menu:focus-visible{outline:2px solid #e8a15f;outline-offset:1px}
+
+/* find in read-along */
+#nd-find{position:fixed;z-index:2147482000;display:flex;align-items:center;gap:2px;height:44px;padding:0 6px 0 12px;box-sizing:border-box;border-radius:22px;background:rgba(24,24,24,.86);border:1px solid rgba(255,255,255,.14);box-shadow:0 10px 30px rgba(0,0,0,.45);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);color:#fff;font-family:inherit;font-size:14px;line-height:1;-webkit-app-region:no-drag;animation:nd-find-in .14s ease-out}
+@keyframes nd-find-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+#nd-find .nd-find-ico{display:grid;place-items:center;color:rgba(255,255,255,.6);flex:none}
+#nd-find input{flex:1;min-width:0;height:100%;margin:0 4px 0 8px;padding:0;border:0;outline:0;background:transparent;color:#fff;font:inherit;font-size:16px;-webkit-appearance:none;appearance:none}
+#nd-find input::placeholder{color:rgba(255,255,255,.45)}
+#nd-find input::-webkit-search-cancel-button{display:none}
+#nd-find .nd-find-n{flex:none;padding:0 6px;font-size:12.5px;color:rgba(255,255,255,.6);font-variant-numeric:tabular-nums;white-space:nowrap}
+#nd-find.nd-find-none .nd-find-n{color:#ff8a80}
+#nd-find button{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:#fff;display:grid;place-items:center;cursor:pointer;padding:0}
+#nd-find button:hover:not(:disabled){background:rgba(255,255,255,.12)}
+#nd-find button:disabled{opacity:.35;cursor:default}
+#nd-find .nd-find-hint{position:absolute;left:12px;right:12px;top:calc(100% + 8px);padding:10px 12px;border-radius:12px;background:rgba(24,24,24,.92);border:1px solid rgba(255,255,255,.12);color:rgba(255,255,255,.8);font-size:13px;line-height:1.35}
+#nd-find .nd-find-hint[hidden]{display:none}
+#nd-find-btn{position:absolute;right:16px;bottom:68px;z-index:30;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(20,20,20,.72);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);-webkit-app-region:no-drag;transition:background .15s,transform .15s}
+#nd-find-btn:hover{background:rgba(60,60,60,.85);transform:scale(1.05)}
+#nd-find-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media (min-width:1024px){.nd-ra-full.nd-has-side #nd-find-btn{right:calc(var(--nd-side-w,360px) + 16px)}}
+::highlight(nd-find){background-color:rgba(255,200,40,.32);color:#fff}
+::highlight(nd-find-cur){background-color:#ffc828;color:#111}

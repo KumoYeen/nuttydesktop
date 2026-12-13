@@ -80,7 +80,7 @@ function ensureRa(){const np=document.querySelector('.nk-np');
   const b=document.createElement('button');b.id='nd-ra-btn';b.type='button';np.appendChild(b);
   b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();setRaFull(!raOn())});
   setRaFull(raOn());
-  if(!W.__nd.raKeys){W.__nd.raKeys=1;addEventListener('keydown',e=>{if(e.key==='Escape'&&raOn()){e.preventDefault();e.stopPropagation();setRaFull(false)}},true);
+  if(!W.__nd.raKeys){W.__nd.raKeys=1;addEventListener('keydown',e=>{if(e.key==='Escape'&&raOn()&&!findOpen()){e.preventDefault();e.stopPropagation();setRaFull(false)}},true);
     // sidebar links (Home, Browse, Library ...) shrink full-window read-along back to the side panel
     addEventListener('click',e=>{if(raOn()&&e.target&&e.target.closest&&e.target.closest('.nk-sidebar a,.nk-side-link,.nk-tabbar a'))setRaFull(false)},true)}}
 // word-by-word read-along: Nutty times each sentence; words inside it are timed by length,
@@ -135,6 +135,111 @@ if(!W.__nd.raPlayHook){W.__nd.raPlayHook=1;
       let box=line.parentElement;while(box&&box!==document.body){const cs=getComputedStyle(box);if(/(auto|scroll)/.test(cs.overflowY)&&box.scrollHeight>box.clientHeight)break;box=box.parentElement}
       const r=line.getBoundingClientRect(),v=box&&box!==document.body?box.getBoundingClientRect():{top:0,bottom:innerHeight};
       if(r.bottom<v.top+40||r.top>v.bottom-40)line.scrollIntoView({block:'center',behavior:'smooth'})},120)},true)}
+// find in read-along: Ctrl+F (Cmd+F on Mac/iPad) or the magnifier button on the read-along panel.
+// Searches the whole read-along text (all cues), not just the lines on screen.
+const FIND_ICON='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
+const UP_ICON='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>';
+const DOWN_ICON='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+const PLAY_ICON='<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>';
+const X_ICON='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const fd={q:'',src:[],srcKey:null,hits:[],cur:-1,timer:0};
+const raLines=()=>Array.from(document.querySelectorAll('.nk-ra__line'));
+const findOpen=()=>!!document.getElementById('nd-find');
+function scrollBoxOf(el){let b=el&&el.parentElement;while(b&&b!==document.body){const cs=getComputedStyle(b);if((cs.overflowY==='auto'||cs.overflowY==='scroll')&&b.scrollHeight>b.clientHeight)return b;b=b.parentElement}return null}
+function findSource(){const cues=getCues();
+  if(cues){if(fd.srcKey!==cues){fd.srcKey=cues;fd.src=cues.map(c=>({text:String(c.text||''),start:c.start}))}return}
+  const lines=raLines();fd.srcKey=null;fd.src=lines.map(l=>({text:l.textContent||''}))}
+// which rendered element shows source line i (the list may only render part of the book)
+function lineMap(){const lines=raLines(),m=new Map();
+  if(lines.length===fd.src.length&&lines.every((l,i)=>(l.textContent||'')===fd.src[i].text)){lines.forEach((l,i)=>m.set(i,l));return m}
+  const byText=new Map();for(const l of lines){const t=l.textContent||'';if(!byText.has(t))byText.set(t,[]);byText.get(t).push(l)}
+  const used=new Map();fd.src.forEach((s,i)=>{const arr=byText.get(s.text);if(!arr)return;const u=used.get(s.text)||0;if(u<arr.length){m.set(i,arr[u]);used.set(s.text,u+1)}});
+  return m}
+function runFind(keepPos){findSource();const q=fd.q.toLowerCase();const prev=fd.hits[fd.cur];fd.hits=[];
+  if(q){fd.src.forEach((s,i)=>{const t=s.text.toLowerCase();let p=t.indexOf(q);while(p>=0){fd.hits.push({i:i,from:p,to:p+q.length});p=t.indexOf(q,p+q.length)}})}
+  if(!fd.hits.length){fd.cur=-1}
+  else if(keepPos&&prev){const k=fd.hits.findIndex(h=>h.i===prev.i&&h.from===prev.from);fd.cur=k>=0?k:0}
+  else{// start at the first match at or after the line being read
+    const act=document.querySelector('.nk-ra__line[data-active]');let ai=-1;
+    if(act){const m=lineMap();for(const [i,l] of m)if(l===act){ai=i;break}}
+    const k=fd.hits.findIndex(h=>h.i>=ai);fd.cur=k>=0?k:0}
+  paintFind();updFindUi()}
+function paintFind(){if(!window.CSS||!CSS.highlights)return;
+  try{CSS.highlights.delete('nd-find');CSS.highlights.delete('nd-find-cur')}catch(e){}
+  if(!findOpen()||!fd.hits.length)return;
+  const m=lineMap();const all=[];let cur=null;
+  fd.hits.forEach((h,k)=>{const l=m.get(h.i);if(!l)return;const r=textRange(l,h.from,h.to);if(!r)return;if(k===fd.cur)cur=r;else all.push(r)});
+  try{if(all.length){const hl=new Highlight(...all);hl.priority=2;CSS.highlights.set('nd-find',hl)}
+    if(cur){const hc=new Highlight(cur);hc.priority=3;CSS.highlights.set('nd-find-cur',hc)}}catch(e){}}
+function updFindUi(){const bar=document.getElementById('nd-find');if(!bar)return;
+  const n=bar.querySelector('.nd-find-n'),has=!!fd.hits.length;
+  n.textContent=!fd.q?'':has?(fd.cur+1)+' of '+fd.hits.length:(fd.src.length?'No matches':'');
+  bar.classList.toggle('nd-find-none',!!fd.q&&!has);
+  for(const b of bar.querySelectorAll('.nd-find-nav'))b.disabled=!has;
+  const hint=bar.querySelector('.nd-find-hint');hint.hidden=!!document.querySelector('.nk-ra__lines')}
+function showHit(){const h=fd.hits[fd.cur];if(!h)return;paintFind();updFindUi();
+  let l=lineMap().get(h.i);
+  if(!l){// not rendered yet: scroll the list to about the right place, then try again
+    const any=document.querySelector('.nk-ra__line'),box=scrollBoxOf(any);
+    if(box&&fd.src.length){box.scrollTop=box.scrollHeight*(h.i/fd.src.length)-box.clientHeight/2;
+      setTimeout(()=>{const l2=lineMap().get(h.i);paintFind();if(l2)l2.scrollIntoView({block:'center'})},90)}
+    return}
+  const box=scrollBoxOf(l),r=l.getBoundingClientRect(),v=box?box.getBoundingClientRect():{top:0,bottom:innerHeight};
+  const bar=document.getElementById('nd-find'),top=Math.max(v.top,bar?bar.getBoundingClientRect().bottom:0);
+  if(r.top<top+8||r.bottom>v.bottom-8)l.scrollIntoView({block:'center',behavior:'smooth'})}
+function stepFind(d){if(!fd.hits.length)return;fd.cur=(fd.cur+d+fd.hits.length)%fd.hits.length;showHit()}
+function playHit(){const h=fd.hits[fd.cur];if(!h)return;const s=fd.src[h.i];
+  const a=[...document.querySelectorAll('audio,video')].find(m=>m.currentSrc)||document.querySelector('audio');
+  if(typeof s.start==='number'){let done=false;try{const c=ndCtx();if(c&&c.engine){c.engine.seekTo(s.start);done=true}}catch(e){}
+    if(!done&&a)a.currentTime=s.start;
+    if(a&&a.paused){try{const p=a.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}}
+  else{const l=lineMap().get(h.i);if(l)l.click()}}
+function placeFind(){const bar=document.getElementById('nd-find');if(!bar)return;
+  const lines=document.querySelector('.nk-ra__lines');const box=lines&&(scrollBoxOf(lines.firstElementChild||lines)||lines);
+  const np=document.querySelector('.nk-np');let r=box?box.getBoundingClientRect():np?np.getBoundingClientRect():null;
+  const tb=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--topbar-size'))||0;
+  if(!r||r.width<200)r={left:0,right:innerWidth,top:tb,width:innerWidth};
+  const w=Math.max(220,Math.min(440,r.width-24,innerWidth-24));
+  if(document.body)bar.style.fontFamily=getComputedStyle(document.body).fontFamily;
+  bar.style.width=w+'px';bar.style.left=Math.round(Math.max(12,Math.min(innerWidth-w-12,r.left+(r.width-w)/2)))+'px';bar.style.top=Math.round(Math.max(r.top,tb)+12)+'px'}
+function closeFind(){const bar=document.getElementById('nd-find');if(bar)bar.remove();clearInterval(fd.timer);fd.timer=0;
+  try{CSS.highlights.delete('nd-find');CSS.highlights.delete('nd-find-cur')}catch(e){}}
+function openFind(){let bar=document.getElementById('nd-find');
+  if(!bar){bar=document.createElement('div');bar.id='nd-find';bar.setAttribute('role','search');
+    bar.innerHTML='<span class="nd-find-ico">'+FIND_ICON+'</span><input type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Find in read-along" aria-label="Find in read-along"><span class="nd-find-n" aria-live="polite"></span>'+
+      '<button type="button" class="nd-find-nav" data-a="prev" title="Previous (Shift+Enter)" aria-label="Previous match">'+UP_ICON+'</button>'+
+      '<button type="button" class="nd-find-nav" data-a="next" title="Next (Enter)" aria-label="Next match">'+DOWN_ICON+'</button>'+
+      '<button type="button" class="nd-find-nav nd-find-play" data-a="play" title="Play from here" aria-label="Play from this match">'+PLAY_ICON+'</button>'+
+      '<button type="button" data-a="close" title="Close (Esc)" aria-label="Close find">'+X_ICON+'</button>'+
+      '<div class="nd-find-hint" hidden>Open a book’s read-along to search it.</div>';
+    document.documentElement.appendChild(bar);
+    const inp=bar.querySelector('input');let deb=0;
+    inp.value=fd.q;
+    inp.addEventListener('input',()=>{fd.q=inp.value;clearTimeout(deb);deb=setTimeout(()=>{runFind(false);showHit()},fd.src.length>3000?160:60)});
+    inp.addEventListener('keydown',e=>{
+      if(e.key==='Enter'){e.preventDefault();if(e.altKey||e.ctrlKey||e.metaKey)playHit();else stepFind(e.shiftKey?-1:1)}
+      else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeFind()}});
+    bar.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(!b)return;e.preventDefault();e.stopPropagation();
+      const a=b.dataset.a;if(a==='prev')stepFind(-1);else if(a==='next')stepFind(1);else if(a==='play')playHit();else if(a==='close')closeFind();
+      if(a!=='close'&&!ND_IOS)inp.focus()});
+    bar.addEventListener('pointerdown',e=>e.stopPropagation());
+    fd.timer=setInterval(()=>{if(!findOpen())return;placeFind();const k=fd.srcKey;findSource();if(fd.srcKey!==k&&fd.q)runFind(true);else{paintFind();updFindUi()}},400);
+    placeFind();runFind(false);if(fd.q)showHit()}
+  const inp=bar.querySelector('input');inp.focus();inp.select()}
+W.__nd.openFind=openFind;W.__nd.closeFind=closeFind;
+if(!W.__nd.findKeys){W.__nd.findKeys=1;
+  addEventListener('keydown',e=>{const k=(e.key||'').toLowerCase();
+    if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&k==='f'){e.preventDefault();e.stopImmediatePropagation();openFind();return}
+    if(!findOpen())return;
+    if(k==='escape'){e.preventDefault();e.stopImmediatePropagation();closeFind();return}
+    if(k==='f3'||((e.ctrlKey||e.metaKey)&&k==='g')){e.preventDefault();e.stopImmediatePropagation();stepFind(e.shiftKey?-1:1)}},true);
+  addEventListener('resize',()=>placeFind())}
+function ensureFindBtn(){const np=document.querySelector('.nk-np');if(!np)return;
+  const has=!!np.querySelector('.nk-ra__lines');let b=np.querySelector('#nd-find-btn');
+  if(!has){if(b)b.remove();return}
+  if(b)return;
+  b=document.createElement('button');b.id='nd-find-btn';b.type='button';b.title='Find in read-along ('+(/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl+')+'F)';b.setAttribute('aria-label','Find in read-along');b.innerHTML=FIND_ICON;np.appendChild(b);
+  b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();findOpen()?closeFind():openFind()})}
 // app settings live in the profile-picture dropdown
 function ensureAcct(){const btn=document.querySelector('[aria-label="Account menu"]');
   if(!btn||btn.getAttribute('aria-expanded')!=='true')return;
@@ -224,6 +329,7 @@ function apply(){
   try{ensureAcct()}catch(e){}
   try{if(wbwOn&&document.querySelector('.nk-ra__lines'))wbwStart()}catch(e){}
   try{ensureRa()}catch(e){}
+  try{ensureFindBtn();placeFind()}catch(e){}
   if(!ND_IOS){try{ensureSb()}catch(e){}}
   const sb=document.querySelector('.nk-sidebar');if(sb&&sb.scrollLeft)sb.scrollLeft=0;
   const bar=find(),old=document.querySelector('[data-nd-bar]');

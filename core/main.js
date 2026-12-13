@@ -354,6 +354,7 @@ function appMenu() {
       { label: 'Used by the "Translucent (Windows 11)" theme', enabled: false },
     ] },
     { label: 'Read-along full window', accelerator: 'F10', click: () => run('window.__nd&&window.__nd.toggleRaFull()') },
+    { label: 'Find in read-along', accelerator: 'CmdOrCtrl+F', registerAccelerator: false, click: () => run('window.__nd&&window.__nd.openFind()') },
     { label: 'Word-by-word read-along highlight', type: 'checkbox', checked: state.wbw !== false, click: (m) => { state.wbw = m.checked; saveState(); run(`window.__nd&&window.__nd.setWbw(${m.checked})`); } },
     { label: 'Side panel width', submenu: [
       { label: 'Normal', click: () => run('window.__nd&&window.__nd.setNpFrac(0)') },
@@ -600,6 +601,7 @@ function buildMacMenus() {
       { label: 'Forward', accelerator: 'Cmd+]', click: () => { const c = wc(); if (c && c.navigationHistory.canGoForward()) c.navigationHistory.goForward(); } },
       { label: 'Reload', accelerator: 'Cmd+R', click: () => wc() && wc().reload() },
       { type: 'separator' },
+      { label: 'Find in Read-along', accelerator: 'Cmd+F', click: () => run('window.__nd&&window.__nd.openFind()') },
       { label: 'Read-along Full Window', accelerator: 'Cmd+Shift+F', click: () => run('window.__nd&&window.__nd.toggleRaFull()') },
       { type: 'separator' },
       { label: 'Zoom In', accelerator: 'Cmd+=', click: () => zoom(0.5) },
