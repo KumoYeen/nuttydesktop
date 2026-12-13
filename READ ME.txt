@@ -1,9 +1,9 @@
-Nutty Audiobooks desktop (unofficial, personal build) - v1.3
+Nutty Audiobooks desktop (unofficial, personal build) - v1.4
 
 Start: double-click "Nutty Audiobooks.exe". Keep it inside this folder; the other files are what it needs to run.
 Tip: right-click the exe > Pin to taskbar (or Pin to Start).
-Updating: close the app (right-click the tray almond > Quit), then replace the old folder with this one.
-Your sign-in and settings are kept.
+Installing over an older version: quit the old app (right-click the tray almond > Quit), then replace
+the old folder with this one. Your sign-in and settings are kept. From now on it updates itself.
 
 What it does
 - Opens nutty-audiobooks.app in its own window. Sign in once and it stays signed in.
@@ -27,6 +27,14 @@ One-time setup (about a minute):
   2. Click "Discord Developer Portal", sign in, click New Application, name it "Nutty Audiobooks".
   3. Copy the Application ID, paste it into the app, tick "Show what I'm listening to on Discord", Save.
 The Discord desktop app must be open. Turn it on or off any time from the tray menu ("Show on Discord").
+
+Automatic updates (new in v1.4)
+The app updates itself from github.com/KumoYeen/nuttydesktop, like Discord:
+- On start it checks for a new version (a small "Checking for updates…" window may appear briefly).
+- While open it checks every 4 hours; when an update is ready you get a notification and
+  ⋯ > "Restart to update". Otherwise it applies the next time you open the app.
+- ⋯ > Check for updates checks right away; the menu also shows the version you're on.
+- If a new version ever fails to start, the app goes back to the last working one by itself.
 
 Themes (new in v1.3)
 Restyle the site with your own CSS, like the Stylus / Stylish browser extensions.

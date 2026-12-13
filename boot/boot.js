@@ -9,7 +9,7 @@ const crypto = require('crypto');
 
 const BOOT_VERSION = 1;
 const DEV = !app.isPackaged; // only a development run may point at a test feed
-const FEED = (DEV && process.env.NUTTY_UPDATE_FEED) || 'https://raw.githubusercontent.com/__OWNER__/__REPO__/main/updates/latest.json';
+const FEED = (DEV && process.env.NUTTY_UPDATE_FEED) || 'https://raw.githubusercontent.com/KumoYeen/nuttydesktop/main/updates/latest.json';
 const FEED_HOSTS = DEV ? ['raw.githubusercontent.com', 'localhost', '127.0.0.1'] : ['raw.githubusercontent.com'];
 const CHECK_TIMEOUT = 8000;
 
@@ -58,7 +58,7 @@ let status = { state: 'idle', latest: null, installed: null, needsFullDownload: 
 async function checkAndInstall(onProgress) {
   status = { ...status, state: 'checking', error: null };
   try {
-    if (FEED.includes('__OWNER__')) { status.state = 'not-configured'; return status; }
+    if (FEED.includes('__' + 'OWNER__')) { status.state = 'not-configured'; return status; }
     const res = await fetchWithTimeout(FEED + (FEED.includes('?') ? '&' : '?') + 't=' + Date.now(), CHECK_TIMEOUT);
     if (!res.ok) throw new Error('feed ' + res.status);
     const m = await res.json();

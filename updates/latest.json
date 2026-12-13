@@ -4,5 +4,6 @@
   "sha256": "ad670ae62da9898077d3b28a7c8fc8123ec18ab317b2c91abe9c6c5ad558b473",
   "minBoot": 1,
   "notes": "Auto-updates, themes, Discord status",
-  "date": "2026-12-13"
+  "date": "2026-12-13",
+  "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }
