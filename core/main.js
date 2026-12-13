@@ -101,6 +101,10 @@ html::-webkit-scrollbar{display:none !important;width:0 !important}
 #nd-side .row .tt{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 #nd-side .row.locked{opacity:.55}
 #nd-side .empty{padding:28px 16px;color:#9a9aa3;text-align:center}
+/* word-by-word read-along: the active sentence dims and words light up as they're read */
+.nd-wbw-active .nk-ra__line[data-active]{color:rgba(255,255,255,.42) !important}
+::highlight(nd-spoken){color:#fff}
+::highlight(nd-word){color:#fff;background-color:rgba(255,255,255,.16)}
 /* the sidebar never scrolls sideways */
 .nk-sidebar{overflow-x:hidden !important}
 /* the Nutty Audiobooks logo/name doesn't navigate in the app */
@@ -196,6 +200,49 @@ function ensureRa(){const np=document.querySelector('.nk-np');
   b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();setRaFull(!raOn())});
   setRaFull(raOn());
   if(!W.__nd.raKeys){W.__nd.raKeys=1;addEventListener('keydown',e=>{if(e.key==='Escape'&&raOn()){e.preventDefault();e.stopPropagation();setRaFull(false)}},true)}}
+// word-by-word read-along: Nutty times each sentence; words inside it are timed by length,
+// with small pauses after commas and full stops. Drawn with CSS highlights, so the page isn't changed.
+let wbwOn=true;try{wbwOn=localStorage.getItem('nd:wbw')!=='0'}catch(e){}
+W.__nd.setWbw=on=>{wbwOn=!!on;try{localStorage.setItem('nd:wbw',on?'1':'0')}catch(e){}if(!on)wbwClear();else wbwStart()};
+function getCues(){const box=document.querySelector('.nk-ra__lines');if(!box)return null;
+  const k=Object.keys(box).find(x=>x.indexOf('__reactFiber$')===0);if(!k)return null;
+  let f=box[k];for(let i=0;f&&i<40;i++,f=f.return){const p=f.memoizedProps;if(p&&Array.isArray(p.cues)&&p.cues.length&&typeof p.cues[0].start==='number')return p.cues}
+  return null}
+function wbwClear(){try{CSS.highlights.delete('nd-spoken');CSS.highlights.delete('nd-word')}catch(e){}document.documentElement.classList.remove('nd-wbw-active');W.__nd.wbwKey=''}
+const wordCache=new Map();
+function wordsOf(text){let w=wordCache.get(text);if(w)return w;w=[];let tot=0;const L=text.length;let i=0;
+  while(i<L){while(i<L&&text.charCodeAt(i)<=32)i++;if(i>=L)break;const st=i;while(i<L&&text.charCodeAt(i)>32)i++;
+    const tok=text.slice(st,i),last=tok.charAt(tok.length-1);let wt=tok.length+1.2;
+    if(',;:'.indexOf(last)>=0||last==='—')wt+=3;else if('.!?…'.indexOf(last)>=0)wt+=5;
+    w.push({s:st,e:i,a:tot});tot+=wt;w[w.length-1].b=tot}
+  w.total=tot;if(wordCache.size>400)wordCache.clear();wordCache.set(text,w);return w}
+function textRange(el,from,to){const r=document.createRange();const tw=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let pos=0,n,set=0;
+  while((n=tw.nextNode())){const len=n.data.length;
+    if(!set&&from<=pos+len){r.setStart(n,Math.max(0,from-pos));set=1}
+    if(set&&to<=pos+len){r.setEnd(n,Math.max(0,to-pos));return r}
+    pos+=len}
+  return set?r:null}
+function wbwTick(){
+  if(!wbwOn||!window.CSS||!CSS.highlights){wbwClear();return}
+  const a=document.querySelector('audio');const line=document.querySelector('.nk-ra__line[data-active]');
+  if(!a||!line){wbwClear();return}
+  const cues=getCues();if(!cues){wbwClear();return}
+  const text=line.textContent||'';const t=a.currentTime;
+  let cue=null;for(const c of cues){if(c.text===text&&t>=c.start-0.3&&t<=(c.end||c.start)+0.6){cue=c;break}}
+  if(!cue)cue=cues.find(c=>c.text===text)||null;
+  if(!cue||!(cue.end>cue.start)){wbwClear();return}
+  const ws=wordsOf(text);if(!ws.length){wbwClear();return}
+  const frac=Math.max(0,Math.min(1,(t-cue.start)/(cue.end-cue.start)));const target=frac*ws.total;
+  let k=0;while(k<ws.length-1&&ws[k].b<=target)k++;
+  const key=cue.start+'|'+k;if(W.__nd.wbwKey===key&&line===W.__nd.wbwLine)return;
+  W.__nd.wbwKey=key;W.__nd.wbwLine=line;
+  const spoken=k>0?textRange(line,0,ws[k].s):null,word=textRange(line,ws[k].s,ws[k].e);
+  try{if(spoken)CSS.highlights.set('nd-spoken',new Highlight(spoken));else CSS.highlights.delete('nd-spoken');
+    if(word)CSS.highlights.set('nd-word',new Highlight(word));}catch(e){}
+  document.documentElement.classList.add('nd-wbw-active')}
+function wbwStart(){if(W.__nd.wbwLoop)return;W.__nd.wbwLoop=1;
+  const loop=()=>{try{wbwTick()}catch(e){}if(document.querySelector('.nk-ra__lines'))requestAnimationFrame(loop);else{wbwClear();W.__nd.wbwLoop=0}};
+  requestAnimationFrame(loop)}
 // overlay scrollbar for the page (sits on top of the content, fades out when idle)
 function ensureSb(){
   if(W.__nd.sbUpdate){W.__nd.sbUpdate();return}
@@ -255,6 +302,7 @@ function ensureGrip(){
 }
 function apply(){
   try{ensureGrip()}catch(e){}
+  try{if(wbwOn&&document.querySelector('.nk-ra__lines'))wbwStart()}catch(e){}
   try{ensureRa()}catch(e){}
   try{ensureSb()}catch(e){}
   const sb=document.querySelector('.nk-sidebar');if(sb&&sb.scrollLeft)sb.scrollLeft=0;
@@ -330,7 +378,7 @@ let barCssKey = null;
 function fitTitleBar() {
   if (!win || win.isDestroyed()) return;
   if (!barCssKey) { barCssKey = 'pending'; win.webContents.insertCSS(BAR_CSS).then((k) => { barCssKey = k; }).catch(() => { barCssKey = null; }); }
-  run(BAR_JS).then((r) => { if (r) { setBarHeight(r.h - 1); matchBarColor(r.sx); } });
+  run(BAR_JS).then((r) => { if (r) { setBarHeight(r.h - 1); matchBarColor(r.sx); } run(`window.__nd&&window.__nd.setWbw(${state.wbw !== false})`); });
 }
 
 // ---------- taskbar thumbnail buttons (like Spotify's) ----------
@@ -596,6 +644,7 @@ function appMenu() {
       { label: 'Used by the "Translucent (Windows 11)" theme', enabled: false },
     ] },
     { label: 'Read-along full window', accelerator: 'F10', click: () => run('window.__nd&&window.__nd.toggleRaFull()') },
+    { label: 'Word-by-word read-along highlight', type: 'checkbox', checked: state.wbw !== false, click: (m) => { state.wbw = m.checked; saveState(); run(`window.__nd&&window.__nd.setWbw(${m.checked})`); } },
     { label: 'Side panel width', submenu: [
       { label: 'Normal', click: () => run('window.__nd&&window.__nd.setNpFrac(0)') },
       { label: 'Wide', click: () => run('window.__nd&&window.__nd.setNpFrac(0.45)') },

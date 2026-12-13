@@ -1,9 +1,9 @@
 {
-  "version": "1.4.7",
-  "bundle": "app-1.4.7.bundle",
-  "sha256": "8a8012234535c0c44bea4d00b9d21a17100c6577d19755c5d0893921bfbd3774",
+  "version": "1.4.8",
+  "bundle": "app-1.4.8.bundle",
+  "sha256": "ac41eab1551969efa5ac87b924638660840fd2ea36e57209e84b676501746385",
   "minBoot": 1,
-  "notes": "Full-window read-along: Up next and Chapters column on the right",
+  "notes": "Word-by-word read-along highlight",
   "date": "2026-12-13",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }
