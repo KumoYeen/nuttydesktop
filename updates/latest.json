@@ -1,9 +1,9 @@
 {
-  "version": "1.4.3",
-  "bundle": "app-1.4.3.bundle",
-  "sha256": "0d1992b009923066a06e92ff0b21083dc63d5e377d018383c7802e1856971eed",
+  "version": "1.4.4",
+  "bundle": "app-1.4.4.bundle",
+  "sha256": "4228a87fe10e81de38c3a4626e2fcb6f77e25deeb91ecb7d310b7d8fdf73b058",
   "minBoot": 1,
-  "notes": "See-through window buttons; optional Translucent (Windows 11) theme with acrylic/mica backdrop",
+  "notes": "Overlay scrollbar: page reaches the window edge",
   "date": "2026-12-13",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }

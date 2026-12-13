@@ -58,6 +58,13 @@ const BAR_CSS = `
 [data-nd-bar] a,[data-nd-bar] button,[data-nd-bar] input,[data-nd-bar] select,[data-nd-bar] textarea,
 [data-nd-bar] [role=button],[data-nd-bar] [role=search],[data-nd-bar] [role=menu],[data-nd-bar] [tabindex]{-webkit-app-region:no-drag}
 [role=dialog],dialog,[aria-modal=true],[data-nd-ov]{-webkit-app-region:no-drag}
+/* overlay scrollbar: the page's own scrollbar is hidden so everything reaches the window edge */
+html{scrollbar-width:none !important}
+html::-webkit-scrollbar{display:none !important;width:0 !important}
+#nd-sb{position:fixed;right:0;width:14px;z-index:2147483640;opacity:0;transition:opacity .35s;-webkit-app-region:no-drag}
+#nd-sb.show,#nd-sb:hover,#nd-sb.drag{opacity:1;transition-duration:.1s}
+#nd-sb i{position:absolute;top:0;right:3px;width:6px;border-radius:6px;background:rgba(255,255,255,.38);transition:width .15s,background-color .15s}
+#nd-sb:hover i,#nd-sb.drag i{width:9px;background:rgba(255,255,255,.55)}
 /* the sidebar never scrolls sideways */
 .nk-sidebar{overflow-x:hidden !important}
 /* the Nutty Audiobooks logo/name doesn't navigate in the app */
@@ -81,6 +88,38 @@ const gap=()=>{const o=navigator.windowControlsOverlay;if(o&&o.visible){const r=
 const find=()=>{const tb=document.querySelector('.nk-topbar');if(tb){const r=tb.getBoundingClientRect();if(r.height>=36&&r.top<=2&&r.width>=innerWidth*.4)return tb}
   const s=document.querySelector('button[aria-label="Search books"],button[aria-label*="search" i],input[type=search],input[placeholder*="Search" i]');let el=s;
   while(el&&el!==document.body){const r=el.getBoundingClientRect();if(r.top<=2&&r.height>=36&&r.height<=120&&r.width>=innerWidth*.5)return el;el=el.parentElement}return null};
+// overlay scrollbar for the page (sits on top of the content, fades out when idle)
+function ensureSb(){
+  if(W.__nd.sbUpdate){W.__nd.sbUpdate();return}
+  const sb=document.createElement('div');sb.id='nd-sb';sb.setAttribute('aria-hidden','true');
+  const th=document.createElement('i');sb.appendChild(th);document.documentElement.appendChild(sb);
+  const se=()=>document.scrollingElement||document.documentElement;
+  let hideT=0,geo={top:0,track:0,h:0,max:0};
+  const update=()=>{
+    const tb=document.querySelector('.nk-topbar,[data-nd-bar]');const tr=tb&&tb.getBoundingClientRect();
+    const top=tr&&tr.top<=2&&tr.height<130?Math.round(tr.bottom):(W.__nd.h||0);
+    const bar=document.querySelector('.nk-bar');const br=bar&&bar.getBoundingClientRect();
+    const bottom=br&&br.height&&br.bottom>=innerHeight-2?Math.round(innerHeight-br.top):0;
+    const el=se(),sh=el.scrollHeight,ch=innerHeight,max=sh-ch;
+    if(max<=1){sb.style.display='none';return}
+    sb.style.display='';sb.style.top=top+'px';sb.style.bottom=bottom+'px';
+    const track=Math.max(0,ch-top-bottom),h=Math.max(36,Math.round(track*ch/sh)),y=Math.round((track-h)*Math.min(1,el.scrollTop/max));
+    th.style.height=h+'px';th.style.transform='translateY('+y+'px)';geo={top,track,h,max};
+  };
+  const flash=()=>{sb.classList.add('show');clearTimeout(hideT);hideT=setTimeout(()=>sb.classList.remove('show'),1000)};
+  addEventListener('scroll',()=>{update();flash()},{passive:true});
+  addEventListener('resize',update);
+  try{const ro=new ResizeObserver(update);ro.observe(document.body)}catch(e){}
+  th.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();
+    sb.classList.add('drag');const y0=e.clientY,s0=se().scrollTop;
+    const mv=ev=>{const span=geo.track-geo.h;if(span>0)se().scrollTop=s0+(ev.clientY-y0)*geo.max/span};
+    const up=()=>{sb.classList.remove('drag');removeEventListener('pointermove',mv,true);removeEventListener('pointerup',up,true);flash()};
+    addEventListener('pointermove',mv,true);addEventListener('pointerup',up,true)});
+  sb.addEventListener('pointerdown',e=>{if(e.target!==sb||e.button!==0)return;e.preventDefault();
+    const f=(e.clientY-geo.top-geo.h/2)/Math.max(1,geo.track-geo.h);se().scrollTo({top:Math.max(0,Math.min(1,f))*geo.max,behavior:'smooth'})});
+  sb.addEventListener('wheel',e=>{se().scrollBy({top:e.deltaY})},{passive:true});
+  W.__nd.sbUpdate=update;update();
+}
 // resizable side panel: drag its left edge, double-click it for wide; remembered between launches
 const NPK='nd:np-size';
 const npStyle=()=>{let s=document.getElementById('nd-np-size');if(!s){s=document.createElement('style');s.id='nd-np-size';(document.head||document.documentElement).appendChild(s)}return s};
@@ -108,6 +147,7 @@ function ensureGrip(){
 }
 function apply(){
   try{ensureGrip()}catch(e){}
+  try{ensureSb()}catch(e){}
   const sb=document.querySelector('.nk-sidebar');if(sb&&sb.scrollLeft)sb.scrollLeft=0;
   const bar=find(),old=document.querySelector('[data-nd-bar]');
   if(old&&old!==bar){old.removeAttribute('data-nd-bar');old.style.removeProperty('padding-right')}
