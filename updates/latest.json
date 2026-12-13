@@ -1,9 +1,9 @@
 {
-  "version": "1.4.2",
-  "bundle": "app-1.4.2.bundle",
-  "sha256": "b6a7b98960ba93aafa854e7c42ca7c8ee070d8bebb82ed96999a8ae68a566a69",
+  "version": "1.4.3",
+  "bundle": "app-1.4.3.bundle",
+  "sha256": "0d1992b009923066a06e92ff0b21083dc63d5e377d018383c7802e1856971eed",
   "minBoot": 1,
-  "notes": "Top bar fix on Browse and other pages; logo no longer navigates; sidebar locked in place",
+  "notes": "See-through window buttons; optional Translucent (Windows 11) theme with acrylic/mica backdrop",
   "date": "2026-12-13",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }

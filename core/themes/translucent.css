@@ -1,0 +1,30 @@
+/* ==UserStyle==
+@name         Translucent (Windows 11)
+@description  See-through backgrounds over Windows 11's acrylic/mica backdrop, in the spirit of Translucent-Win11. Nutty's gradients and cover art stay.
+@version      1.0
+==/UserStyle== */
+
+/* Panels become frosted glass over your desktop. Raise the last number (0–1) to make a surface more solid. */
+:root {
+  --paper-0: transparent;
+  --paper-1: rgba(14, 14, 14, .42);
+  --paper-2: rgba(24, 24, 24, .52);
+  --paper-3: rgba(34, 34, 34, .62);
+  --paper-4: rgba(46, 46, 46, .7);
+  --paper-5: rgba(58, 58, 58, .78);
+  --glass: rgba(14, 14, 14, .30);
+  --glass-raised: rgba(34, 34, 34, .62);
+  --rule-hair: rgba(255, 255, 255, .07);
+  --rule-edge: rgba(255, 255, 255, .13);
+  --toast-bg: rgba(34, 34, 34, .85);
+}
+html, body { background: transparent !important; }
+body::before { opacity: .02 !important; }
+
+/* the player bar and side panel stay a little more solid so text reads well */
+@media (min-width: 1024px) {
+  .nk-bar { background: rgba(10, 10, 10, .55) !important; }
+  .nk-np { background: rgba(14, 14, 14, .5) !important; }
+}
+/* menus, popups and dialogs stay readable */
+.nk-menu, .nk-notepop, .nk-sheet, [role="dialog"], [role="menu"] { background-color: rgba(24, 24, 24, .92) !important; backdrop-filter: blur(24px); }

@@ -153,7 +153,10 @@ if(!W.__nd.mo){let t=0,last=0;const later=()=>{if(t)return;const wait=Math.max(0
   addEventListener('resize',later);addEventListener('scroll',later,true);navigator.windowControlsOverlay&&navigator.windowControlsOverlay.addEventListener('geometrychange',later)}
 apply();return {h:W.__nd.h,sx:W.__nd.sx}})()`;
 let barH = 0, barColor = '#000000';
-function applyOverlay() { try { win.setTitleBarOverlay({ color: barColor, symbolColor: '#e4e4e7', height: barH || 58 }); } catch {} }
+// Window buttons: see-through by default, so Nutty's glass top bar shows behind them.
+// 'Solid' paints them the bar's sampled colour instead (fallback if see-through ever looks wrong).
+const solidButtons = () => state.buttonsStyle === 'solid';
+function applyOverlay() { try { win.setTitleBarOverlay({ color: solidButtons() ? barColor : '#00000000', symbolColor: '#e4e4e7', height: barH || 58 }); } catch {} }
 function setBarHeight(h) {
   h = Math.max(32, Math.min(90, Math.round(h || 0)));
   if (!win || h === barH) return;
@@ -162,6 +165,7 @@ function setBarHeight(h) {
 // paint the button area the same colour as the site's bar right next to it
 let sampling = false;
 async function matchBarColor(sx) {
+  if (!solidButtons()) return;
   if (!win || win.isDestroyed() || sx == null || sampling || !win.isVisible() || win.isMinimized()) return;
   sampling = true;
   try {
@@ -290,6 +294,7 @@ const BUILTIN_STYLES = [
     return uri ? `/* Replaces Nutty's logo with the app's almond icon */\nimg[src$="/almond.png"], img[src*="/almond.png?"], .nk-sidebar__logo {\n  content: url("${uri}");\n  object-fit: contain;\n  border-radius: 22%;\n}\n` : '';
   } },
   { id: 'builtin:spotify-style', name: 'Spotify-style', file: path.join(__dirname, 'themes', 'spotify-style.css') },
+  { id: 'builtin:translucent', name: 'Translucent (Windows 11)', file: path.join(__dirname, 'themes', 'translucent.css'), material: true },
 ];
 const stylesDir = () => path.join(app.getPath('userData'), 'styles');
 function sState() {
@@ -333,8 +338,17 @@ function combinedCss() {
   }
   return out;
 }
+// Windows 11 acrylic / mica backdrop behind the page, used by the Translucent theme
+function applyBackdrop() {
+  if (!win || win.isDestroyed() || process.platform !== 'win32' || typeof win.setBackgroundMaterial !== 'function') return;
+  const on = allStyles().some((st) => st.enabled && BUILTIN_STYLES.find((b) => b.id === st.id && b.material));
+  try {
+    win.setBackgroundMaterial(on ? (state.backdrop === 'mica' ? 'mica' : 'acrylic') : 'none');
+    win.setBackgroundColor(on ? '#00000000' : '#000000');
+  } catch {}
+}
 function pushStyles() {
-  if (win && !win.isDestroyed()) { win.webContents.send('styles:set', combinedCss()); setTimeout(fitTitleBar, 250); }
+  if (win && !win.isDestroyed()) { applyBackdrop(); win.webContents.send('styles:set', combinedCss()); setTimeout(fitTitleBar, 250); }
 }
 function stylesChanged() { saveState(); pushStyles(); if (themesWin && !themesWin.isDestroyed()) themesWin.webContents.send('styles:changed'); buildTray(); }
 function setStyleOn(id, on) { sState().enabled[id] = !!on; stylesChanged(); }
@@ -421,6 +435,16 @@ function appMenu() {
       ...allStyles().map((st) => ({ label: st.name, type: 'checkbox', checked: st.enabled, click: (m) => setStyleOn(st.id, m.checked) })),
       { type: 'separator' },
       { label: 'Manage themes…', accelerator: 'CmdOrCtrl+Shift+T', click: openThemes },
+    ] },
+    { label: 'Window buttons', submenu: [
+      { label: 'See-through (blend with the top bar)', type: 'radio', checked: !solidButtons(), click: () => { state.buttonsStyle = 'clear'; saveState(); applyOverlay(); } },
+      { label: 'Solid', type: 'radio', checked: solidButtons(), click: () => { state.buttonsStyle = 'solid'; saveState(); barColor = '#000000'; applyOverlay(); fitTitleBar(); } },
+    ] },
+    { label: 'Translucent backdrop (Windows 11)', submenu: [
+      { label: 'Acrylic (frosted)', type: 'radio', checked: state.backdrop !== 'mica', click: () => { state.backdrop = 'acrylic'; saveState(); applyBackdrop(); } },
+      { label: 'Mica (subtle)', type: 'radio', checked: state.backdrop === 'mica', click: () => { state.backdrop = 'mica'; saveState(); applyBackdrop(); } },
+      { type: 'separator' },
+      { label: 'Used by the "Translucent (Windows 11)" theme', enabled: false },
     ] },
     { label: 'Side panel width', submenu: [
       { label: 'Normal', click: () => run('window.__nd&&window.__nd.setNpFrac(0)') },
@@ -523,7 +547,7 @@ function createWindow() {
     show: false,
     autoHideMenuBar: true,
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#000000', symbolColor: '#e4e4e7', height: 58 },
+    titleBarOverlay: { color: state.buttonsStyle === 'solid' ? '#000000' : '#00000000', symbolColor: '#e4e4e7', height: 58 },
     webPreferences: {
       partition: 'persist:nutty',      // keeps you signed in between launches
       preload: path.join(__dirname, 'page-preload.js'),
@@ -536,6 +560,7 @@ function createWindow() {
   });
   win.setMenu(null);
   if (state.maximized) win.maximize();
+  applyBackdrop();
   win.once('ready-to-show', () => { win.show(); try { global.__ndBoot && global.__ndBoot.markGood(); } catch {} });
 
   const wc = win.webContents;
