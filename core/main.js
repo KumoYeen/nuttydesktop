@@ -204,6 +204,8 @@ function renderSide(){const np=document.querySelector('.nk-np');const r=document
 }
 W.__nd.renderSide=renderSide;
 function ensureRa(){const np=document.querySelector('.nk-np');
+  // leaving the page (any navigation) also shrinks it
+  if(W.__nd.raPath!==location.pathname){const was=W.__nd.raPath;W.__nd.raPath=location.pathname;if(was&&raOn())setRaFull(false)}
   if(!np){if(raOn())setRaFull(false);return}
   if(raOn())syncCover();
   for(const b of np.querySelectorAll('button,[role=tab]')){if(b.closest('#nd-side'))continue;const t=(b.textContent||'').trim().toLowerCase();if(t==='up next'||t==='chapters')b.classList.add('nd-hide')}
@@ -212,7 +214,9 @@ function ensureRa(){const np=document.querySelector('.nk-np');
   const b=document.createElement('button');b.id='nd-ra-btn';b.type='button';np.appendChild(b);
   b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();setRaFull(!raOn())});
   setRaFull(raOn());
-  if(!W.__nd.raKeys){W.__nd.raKeys=1;addEventListener('keydown',e=>{if(e.key==='Escape'&&raOn()){e.preventDefault();e.stopPropagation();setRaFull(false)}},true)}}
+  if(!W.__nd.raKeys){W.__nd.raKeys=1;addEventListener('keydown',e=>{if(e.key==='Escape'&&raOn()){e.preventDefault();e.stopPropagation();setRaFull(false)}},true);
+    // sidebar links (Home, Browse, Library ...) shrink full-window read-along back to the side panel
+    addEventListener('click',e=>{if(raOn()&&e.target&&e.target.closest&&e.target.closest('.nk-sidebar a,.nk-side-link,.nk-tabbar a'))setRaFull(false)},true)}}
 // word-by-word read-along: Nutty times each sentence; words inside it are timed by length,
 // with small pauses after commas and full stops. Drawn with CSS highlights, so the page isn't changed.
 let wbwOn=true;try{wbwOn=localStorage.getItem('nd:wbw')!=='0'}catch(e){}

@@ -1,9 +1,9 @@
 {
-  "version": "1.4.10",
-  "bundle": "app-1.4.10.bundle",
-  "sha256": "23a935be229d795021aeae62614e803d3adda8eae4f975a8e71608a63e501d02",
+  "version": "1.4.11",
+  "bundle": "app-1.4.11.bundle",
+  "sha256": "3edab8e3ec0ae402304f3d2b07ccc4e25068f6b93aefbe8e9d5bc763180dd390",
   "minBoot": 1,
-  "notes": "App settings moved into the profile-picture dropdown",
+  "notes": "Sidebar links and page changes shrink full-window read-along",
   "date": "2026-12-13",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }
