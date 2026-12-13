@@ -1,22 +1,22 @@
 {
-  "version": "1.5.2",
+  "version": "1.6.0",
   "files": [
     {
       "name": "nd.js",
-      "path": "ios/1.5.2/nd.js",
-      "sha256": "bd5a2b05d26c655c7aed06fcf78413d447e4e9ea19c22bf2164f9f9ae6e7c731"
+      "path": "ios/1.6.0/nd.js",
+      "sha256": "725bc5d04b200c5ac2a55fd6bc9d9eb232face4540343746583caf54a3eb72f7"
     },
     {
       "name": "nd.css",
-      "path": "ios/1.5.2/nd.css",
-      "sha256": "22aa12a5ead0b6ccd5d86e78acd16517a17684809ffedcceb25591626e16a6c5"
+      "path": "ios/1.6.0/nd.css",
+      "sha256": "6e2a277adb5f539741e7121212c44cb4691ace560ce0325c565531840e82ed44"
     },
     {
       "name": "spotify-style.css",
-      "path": "ios/1.5.2/spotify-style.css",
+      "path": "ios/1.6.0/spotify-style.css",
       "sha256": "c0aa4e7f6b53363ef71e6d00fe589510d648b352e954e53aea86270387727963"
     }
   ],
-  "notes": "Find in read-along: Ctrl+F (Cmd+F on Mac) or the magnifier button searches the whole read-along, with next/previous and play-from-here.",
+  "notes": "Spotify-style extras: sleep timer (minutes or end of chapter, with fade-out), listening stats, a miniplayer window (Ctrl+Shift+M), and keyboard shortcuts (Ctrl+K search, Shift+arrows to seek, Ctrl+/ for the list).",
   "date": "2026-12-13"
 }

@@ -1,6 +1,6 @@
 // Nutty Audiobooks desktop: an unofficial, personal desktop window for https://nutty-audiobooks.app
 // It loads the real site (your account, Premium, downloads and read-along all come from the site itself).
-const { app, BrowserWindow, Menu, Tray, shell, nativeImage, nativeTheme, session, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, Menu, Tray, shell, nativeImage, nativeTheme, session, ipcMain, dialog, screen } = require('electron');
 const { DiscordPresence } = require('./discord');
 const path = require('path');
 const fs = require('fs');
@@ -355,6 +355,10 @@ function appMenu() {
     ] },
     { label: 'Read-along full window', accelerator: 'F10', click: () => run('window.__nd&&window.__nd.toggleRaFull()') },
     { label: 'Find in read-along', accelerator: 'CmdOrCtrl+F', registerAccelerator: false, click: () => run('window.__nd&&window.__nd.openFind()') },
+    { label: 'Miniplayer', accelerator: 'CmdOrCtrl+Shift+M', registerAccelerator: false, click: toggleMini },
+    { label: 'Sleep timer', submenu: sleepItems() },
+    { label: 'Listening stats', click: () => run('window.__nd&&window.__nd.openStats()') },
+    { label: 'Keyboard shortcuts', accelerator: 'CmdOrCtrl+/', registerAccelerator: false, click: () => run('window.__nd&&window.__nd.openShortcuts()') },
     { label: 'Word-by-word read-along highlight', type: 'checkbox', checked: state.wbw !== false, click: (m) => { state.wbw = m.checked; saveState(); run(`window.__nd&&window.__nd.setWbw(${m.checked})`); } },
     { label: 'Side panel width', submenu: [
       { label: 'Normal', click: () => run('window.__nd&&window.__nd.setNpFrac(0)') },
@@ -389,6 +393,7 @@ ipcMain.on('app-action', (e, name, x, y) => {
   else if (name === 'themes') openThemes();
   else if (name === 'discord') openDiscordSettings();
   else if (name === 'updates') checkUpdates(true);
+  else if (name === 'mini') toggleMini();
 });
 ipcMain.on('app-menu', (e, x, y) => {
   if (!win || e.sender !== win.webContents || !(isSite(e.sender.getURL()) || e.sender.getURL().startsWith('file:'))) return;
@@ -432,6 +437,63 @@ if (BOOT) {
   });
 }
 
+// ---------- miniplayer (like Spotify's) ----------
+// A small always-on-top window. It reads what's playing from the main window a few times a second
+// and sends its button presses back; the site itself keeps doing all the playing.
+let miniWin = null, miniTimer = null;
+const NOWSTATE_JS = `(()=>{try{return window.__nd&&window.__nd.nowState?window.__nd.nowState():{has:false}}catch(e){return {has:false}}})()`;
+async function pushMini() {
+  if (!miniWin || miniWin.isDestroyed()) return;
+  const st = (await run(NOWSTATE_JS)) || { has: false };
+  if (miniWin && !miniWin.isDestroyed()) miniWin.webContents.send('mini:state', { ...st, onTop: miniWin.isAlwaysOnTop() });
+}
+function openMini() {
+  if (miniWin && !miniWin.isDestroyed()) { miniWin.show(); miniWin.focus(); return; }
+  const b = state.mini || {};
+  const onTop = b.onTop !== false;
+  const opts = {
+    width: b.width || 360, height: b.height || 236, minWidth: 260, minHeight: 112, maxWidth: 900, maxHeight: 900,
+    frame: false, resizable: true, maximizable: false, fullscreenable: false, alwaysOnTop: onTop,
+    backgroundColor: '#121212', title: 'Nutty Miniplayer', icon: ICON, show: false,
+    webPreferences: { preload: path.join(__dirname, 'mini-preload.js'), contextIsolation: true, sandbox: true, partition: 'persist:nutty' },
+  };
+  if (Number.isFinite(b.x) && Number.isFinite(b.y) && screen.getAllDisplays().some((d) => { const a = d.workArea; return b.x >= a.x - 40 && b.y >= a.y - 40 && b.x < a.x + a.width - 60 && b.y < a.y + a.height - 60; })) { opts.x = b.x; opts.y = b.y; }
+  miniWin = new BrowserWindow(opts);
+  if (onTop) miniWin.setAlwaysOnTop(true, 'floating');
+  miniWin.setMenu(null);
+  miniWin.webContents.on('will-navigate', (e) => e.preventDefault());
+  miniWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  miniWin.loadFile(path.join(__dirname, 'mini.html'));
+  miniWin.once('ready-to-show', () => { miniWin.show(); pushMini(); });
+  const save = () => { if (!miniWin || miniWin.isDestroyed()) return; state.mini = { ...(state.mini || {}), ...miniWin.getBounds() }; saveState(); };
+  miniWin.on('moved', save); miniWin.on('resized', save);
+  miniWin.on('closed', () => { miniWin = null; clearInterval(miniTimer); miniTimer = null; buildTray(); });
+  clearInterval(miniTimer); miniTimer = setInterval(pushMini, 400);
+  buildTray();
+}
+function toggleMini() { if (miniWin && !miniWin.isDestroyed()) miniWin.close(); else openMini(); }
+const sleepRun = (js) => run(`window.__nd&&window.__nd.sleep&&window.__nd.sleep.${js}`).then(() => { pushMini(); buildTray(); });
+function sleepItems() {
+  return [
+    ...[5, 10, 15, 30, 45, 60].map((n) => ({ label: n === 60 ? '1 hour' : `${n} minutes`, click: () => sleepRun(`set('min',${n})`) })),
+    { label: 'End of chapter', click: () => sleepRun(`set('chapter')`) },
+    { type: 'separator' },
+    { label: 'Turn off timer', click: () => sleepRun('off()') },
+  ];
+}
+ipcMain.on('mini:act', (e, a, v) => {
+  if (!miniWin || miniWin.isDestroyed() || e.sender !== miniWin.webContents) return;
+  if (a === 'toggle') run(mediaJS.toggle).then(pollStatus);
+  else if (a === 'back') run(mediaJS.back);
+  else if (a === 'fwd') run(mediaJS.fwd);
+  else if (a === 'seek' && Number.isFinite(Number(v))) run(`(()=>{const a=[...document.querySelectorAll('audio,video')].find(m=>m.currentSrc);if(a)a.currentTime=${Math.max(0, Number(v))}})()`);
+  else if (a === 'open') showWindow();
+  else if (a === 'close') miniWin.close();
+  else if (a === 'pin') { const on = !miniWin.isAlwaysOnTop(); miniWin.setAlwaysOnTop(on, 'floating'); state.mini = { ...(state.mini || {}), onTop: on }; saveState(); }
+  else if (a === 'sleep') { const p = Array.isArray(v) ? v : []; Menu.buildFromTemplate([{ label: 'Sleep timer', enabled: false }, ...sleepItems()]).popup({ window: miniWin, x: Math.round(Number(p[0]) || 0), y: Math.round(Number(p[1]) || 0) }); }
+  setTimeout(pushMini, 120);
+});
+
 // ---------- tray ----------
 function buildTray() {
   try { buildDockMenu(); } catch {}
@@ -443,6 +505,8 @@ function buildTray() {
     { label: playing ? 'Pause' : 'Play', click: () => run(mediaJS.toggle).then(pollStatus) },
     { label: 'Back 10 seconds', click: () => run(mediaJS.back) },
     { label: 'Forward 10 seconds', click: () => run(mediaJS.fwd) },
+    { label: 'Sleep timer', submenu: sleepItems() },
+    { label: 'Miniplayer', type: 'checkbox', checked: !!(miniWin && !miniWin.isDestroyed()), click: toggleMini },
     { type: 'separator' },
     { label: 'Show on Discord', type: 'checkbox', checked: dcfg().enabled && !!dcfg().appId, click: (m) => { if (!dcfg().appId) { openDiscordSettings(); buildTray(); return; } state.discord = { ...dcfg(), enabled: m.checked }; saveState(); if (!m.checked) presence.stop(); lastKey = ''; presenceTick(); } },
     { label: 'Discord status settings…', click: openDiscordSettings },
@@ -534,6 +598,7 @@ function createWindow() {
     if (k === 'F5' || (ctrl && k.toLowerCase() === 'r')) return act(() => wc.reload());
     if (k === 'F11') return act(() => win.setFullScreen(!win.isFullScreen()));
     if (k === 'F10') return act(() => run('window.__nd&&window.__nd.toggleRaFull()'));
+    if (ctrl && i.shift && k.toLowerCase() === 'm') return act(toggleMini);
     if (ctrl && (k === '=' || k === '+')) return act(() => { state.zoom = Math.min(4, wc.getZoomLevel() + 0.5); wc.setZoomLevel(state.zoom); saveState(); });
     if (ctrl && k === '-') return act(() => { state.zoom = Math.max(-3, wc.getZoomLevel() - 0.5); wc.setZoomLevel(state.zoom); saveState(); });
     if (ctrl && k === '0') return act(() => { state.zoom = 0; wc.setZoomLevel(0); saveState(); });
@@ -602,6 +667,10 @@ function buildMacMenus() {
       { label: 'Reload', accelerator: 'Cmd+R', click: () => wc() && wc().reload() },
       { type: 'separator' },
       { label: 'Find in Read-along', accelerator: 'Cmd+F', click: () => run('window.__nd&&window.__nd.openFind()') },
+      { label: 'Miniplayer', accelerator: 'Cmd+Shift+M', click: toggleMini },
+      { label: 'Sleep Timer', submenu: sleepItems() },
+      { label: 'Listening Stats', click: () => run('window.__nd&&window.__nd.openStats()') },
+      { label: 'Keyboard Shortcuts', accelerator: 'Cmd+/', click: () => run('window.__nd&&window.__nd.openShortcuts()') },
       { label: 'Read-along Full Window', accelerator: 'Cmd+Shift+F', click: () => run('window.__nd&&window.__nd.toggleRaFull()') },
       { type: 'separator' },
       { label: 'Zoom In', accelerator: 'Cmd+=', click: () => zoom(0.5) },
@@ -624,6 +693,8 @@ function buildDockMenu() {
     { label: playing ? 'Pause' : 'Play', click: () => run(mediaJS.toggle).then(pollStatus) },
     { label: 'Back 10 seconds', click: () => run(mediaJS.back) },
     { label: 'Forward 10 seconds', click: () => run(mediaJS.fwd) },
+    { label: 'Sleep Timer', submenu: sleepItems() },
+    { label: 'Miniplayer', click: toggleMini },
   ]));
 }
 if (IS_MAC) {

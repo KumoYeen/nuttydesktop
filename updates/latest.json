@@ -1,9 +1,9 @@
 {
-  "version": "1.5.2",
-  "bundle": "app-1.5.2.bundle",
-  "sha256": "271f86b1b930460662c0e7a26d698ef04fb53a55dfda093dadfc49c2f3fce63d",
+  "version": "1.6.0",
+  "bundle": "app-1.6.0.bundle",
+  "sha256": "969a792ff20350490b04c3d167ce330d71b2d4291ca4a17b7d3ad98b902fd4f8",
   "minBoot": 1,
-  "notes": "Find in read-along: Ctrl+F (Cmd+F on Mac) or the magnifier button searches the whole read-along, with next/previous and play-from-here.",
+  "notes": "Spotify-style extras: sleep timer (minutes or end of chapter, with fade-out), listening stats, a miniplayer window (Ctrl+Shift+M), and keyboard shortcuts (Ctrl+K search, Shift+arrows to seek, Ctrl+/ for the list).",
   "date": "2026-12-13",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }

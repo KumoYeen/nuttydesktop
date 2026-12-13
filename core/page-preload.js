@@ -9,7 +9,7 @@ function setCss(css) {
 }
 try { setCss(ipcRenderer.sendSync('styles:current')); } catch {}
 ipcRenderer.on('styles:set', (_e, css) => setCss(css));
-const ACTIONS = ['menu', 'themes', 'discord', 'updates'];
+const ACTIONS = ['menu', 'themes', 'discord', 'updates', 'mini'];
 contextBridge.exposeInMainWorld('ndApp', {
   menu: (x, y) => ipcRenderer.send('app-menu', x, y),
   action: (name, x, y) => { if (ACTIONS.includes(name)) ipcRenderer.send('app-action', name, x, y); },

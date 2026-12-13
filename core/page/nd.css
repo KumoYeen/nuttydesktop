@@ -104,3 +104,75 @@ html::-webkit-scrollbar{display:none !important;width:0 !important}
 @media (min-width:1024px){.nd-ra-full.nd-has-side #nd-find-btn{right:calc(var(--nd-side-w,360px) + 16px)}}
 ::highlight(nd-find){background-color:rgba(255,200,40,.32);color:#fff}
 ::highlight(nd-find-cur){background-color:#ffc828;color:#111}
+
+/* now-playing panel tool buttons (sleep, find, full window) */
+#nd-np-tools{position:absolute;right:16px;bottom:16px;z-index:30;display:flex;align-items:center;gap:8px;-webkit-app-region:no-drag}
+#nd-np-tools #nd-ra-btn,#nd-np-tools #nd-find-btn{position:relative;right:auto;bottom:auto}
+#nd-np-tools .nd-more-btn{order:0}#nd-np-tools .nd-sleep-btn{order:1}#nd-np-tools #nd-find-btn{order:2}#nd-np-tools #nd-ra-btn{order:3}
+.nd-tool{position:relative;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(20,20,20,.72);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:background .15s,transform .15s,border-color .15s}
+.nd-tool:hover{background:rgba(60,60,60,.85);transform:scale(1.05)}
+.nd-tool:focus-visible,.nd-bar-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media (min-width:1024px){.nd-ra-full.nd-has-side #nd-np-tools{right:calc(var(--nd-side-w,360px) + 16px)}}
+/* player-bar buttons (desktop) */
+#nd-bar-tools{display:inline-flex;align-items:center;gap:2px;margin-right:4px;-webkit-app-region:no-drag}
+.nd-bar-btn{position:relative;width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:rgba(255,255,255,.7);display:grid;place-items:center;cursor:pointer;padding:0;transition:color .15s,background .15s}
+.nd-bar-btn:hover{color:#fff;background:rgba(255,255,255,.08)}
+/* sleep timer state */
+.nd-sleep-btn.nd-on{color:#fff;border-color:rgba(255,255,255,.7)}
+.nd-bar-btn.nd-sleep-btn.nd-on{color:#fff;background:rgba(255,255,255,.1)}
+.nd-sleep-left{position:absolute;top:-5px;right:-7px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#fff;color:#000;font-size:10.5px;font-weight:700;line-height:18px;text-align:center;display:none;pointer-events:none;font-variant-numeric:tabular-nums}
+.nd-bar-btn .nd-sleep-left{top:-3px;right:-5px}
+.nd-sleep-btn.nd-on .nd-sleep-left{display:block}
+/* popover menu */
+#nd-pop{position:fixed;z-index:2147483100;min-width:220px;max-width:min(320px,calc(100vw - 16px));padding:6px;box-sizing:border-box;border-radius:12px;background:rgba(28,28,28,.96);border:1px solid rgba(255,255,255,.1);box-shadow:0 16px 40px rgba(0,0,0,.55);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);color:#fff;font-size:14px;animation:nd-find-in .12s ease-out}
+.nd-pop-head{padding:8px 10px 6px;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.5)}
+.nd-pop-note{margin:0 4px 4px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.07);font-size:13px;color:rgba(255,255,255,.85);font-variant-numeric:tabular-nums}
+.nd-pop-sep{height:1px;margin:6px 4px;background:rgba(255,255,255,.1)}
+.nd-pop-item{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;min-height:38px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:#fff;font:inherit;text-align:left;cursor:pointer}
+.nd-pop-item:hover,.nd-pop-item:focus-visible{background:rgba(255,255,255,.1);outline:0}
+.nd-pop-item small{color:rgba(255,255,255,.5);font-size:12px}
+.nd-pop-item.nd-on::after{content:"";width:8px;height:8px;border-radius:50%;background:#fff;flex:none}
+/* toast */
+#nd-toast{position:fixed;left:50%;bottom:calc(var(--bar-h,72px) + 24px);z-index:2147483100;max-width:min(460px,calc(100vw - 32px));padding:11px 18px;border-radius:999px;background:#fff;color:#111;font-size:14px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.45);transform:translate(-50%,12px);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;text-align:center}
+#nd-toast.nd-show{opacity:1;transform:translate(-50%,0)}
+/* dialogs (listening stats, shortcuts) */
+#nd-modal{position:fixed;inset:0;z-index:2147483050;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:nd-fade .15s ease-out;-webkit-app-region:no-drag}
+@keyframes nd-fade{from{opacity:0}to{opacity:1}}
+.nd-modal-card{position:relative;width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;padding:28px 28px 22px;border-radius:16px;background:linear-gradient(180deg,#242424,#141414 60%);border:1px solid rgba(255,255,255,.08);box-shadow:0 24px 60px rgba(0,0,0,.6);color:#fff;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.2) transparent}
+.nd-modal-card h2{margin:0 40px 4px 0;font-size:26px;font-weight:800;letter-spacing:-.01em}
+.nd-modal-sub{margin:0 0 18px;color:rgba(255,255,255,.55);font-size:13.5px}
+.nd-modal-x{position:absolute;top:16px;right:16px;width:34px;height:34px;border:0;border-radius:50%;background:rgba(255,255,255,.08);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0}
+.nd-modal-x:hover{background:rgba(255,255,255,.16)}
+.nd-st-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.nd-st-tile{padding:14px 12px;border-radius:12px;background:rgba(255,255,255,.06)}
+.nd-st-tile b{display:block;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.nd-st-tile span{display:block;margin-top:4px;color:rgba(255,255,255,.55);font-size:12.5px}
+.nd-st-chart{display:flex;align-items:stretch;gap:8px;height:150px;margin:22px 0 6px}
+.nd-st-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.nd-st-col small{height:14px;color:rgba(255,255,255,.5);font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.nd-st-barwrap{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center}
+.nd-st-bar{width:min(34px,80%);border-radius:6px 6px 3px 3px;background:rgba(255,255,255,.28);transition:height .4s}
+.nd-st-col.nd-today .nd-st-bar{background:#fff}
+.nd-st-col span{color:rgba(255,255,255,.6);font-size:12px}
+.nd-st-col.nd-today span{color:#fff;font-weight:700}
+.nd-st-h{margin:22px 0 10px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.5)}
+.nd-st-empty{margin:0;color:rgba(255,255,255,.55);font-size:14px}
+.nd-st-row{display:flex;align-items:center;gap:12px;padding:8px 6px;border-radius:10px}
+.nd-st-row:hover{background:rgba(255,255,255,.05)}
+.nd-st-rank{width:16px;text-align:right;color:rgba(255,255,255,.5);font-variant-numeric:tabular-nums}
+.nd-st-art{width:44px;height:58px;flex:none;object-fit:cover;border-radius:6px;background:#2a2a2a}
+.nd-st-noart{background:#2a2a2a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3c3.5 0 6 3.6 6 8.5S15.5 21 12 21s-6-4.6-6-9.5S8.5 3 12 3z' fill='%23d9b48a'/%3E%3C/svg%3E") center/22px no-repeat}
+.nd-st-mid{flex:1;min-width:0}
+.nd-st-name{font-weight:600;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nd-st-meter{height:4px;margin-top:8px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden}
+.nd-st-meter i{display:block;height:100%;border-radius:2px;background:rgba(255,255,255,.75)}
+.nd-st-time{color:rgba(255,255,255,.7);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.nd-st-foot{display:flex;justify-content:flex-end;margin-top:18px}
+.nd-st-reset{border:1px solid rgba(255,255,255,.18);background:transparent;color:rgba(255,255,255,.7);border-radius:999px;padding:7px 14px;font:inherit;font-size:12.5px;cursor:pointer}
+.nd-st-reset:hover{color:#fff;border-color:rgba(255,255,255,.5)}
+.nd-keys{display:flex;flex-direction:column}
+.nd-key-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 2px;border-bottom:1px solid rgba(255,255,255,.06);font-size:14px}
+.nd-key-combo{display:flex;align-items:center;gap:6px;flex:none}
+.nd-key-combo i{font-style:normal;color:rgba(255,255,255,.35)}
+.nd-key-combo kbd{display:inline-block;min-width:22px;padding:4px 8px;border-radius:6px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.12);border-bottom-width:2px;font:600 12px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-align:center;white-space:nowrap}
+@media (max-width:560px){.nd-st-tiles{grid-template-columns:repeat(2,1fr)}.nd-modal-card{padding:22px 18px 18px}.nd-modal-card h2{font-size:22px}}
