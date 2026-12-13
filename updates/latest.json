@@ -1,9 +1,9 @@
 {
-  "version": "1.4.0",
-  "bundle": "app-1.4.0.bundle",
-  "sha256": "370914943621a80acb25575a8b56d65549312e1f63c4366150808e580ece3bcf",
+  "version": "1.4.1",
+  "bundle": "app-1.4.1.bundle",
+  "sha256": "b7dedd2aa2c8af0f76f52f58f195c73db20e603fd7c4da661da37ef7fb1e1fad",
   "minBoot": 1,
-  "notes": "Auto-updates, themes, Discord status",
+  "notes": "Resizable side panel (drag or double-click its left edge); almond logo on the site",
   "date": "2026-12-13",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }

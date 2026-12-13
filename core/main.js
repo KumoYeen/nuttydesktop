@@ -58,6 +58,12 @@ const BAR_CSS = `
 [data-nd-bar] a,[data-nd-bar] button,[data-nd-bar] input,[data-nd-bar] select,[data-nd-bar] textarea,
 [data-nd-bar] [role=button],[data-nd-bar] [role=search],[data-nd-bar] [role=menu],[data-nd-bar] [tabindex]{-webkit-app-region:no-drag}
 [role=dialog],dialog,[aria-modal=true],[data-nd-ov]{-webkit-app-region:no-drag}
+/* resizable side panel (Up next / Chapters / Read-along) */
+#nd-np-grip{position:absolute;left:0;top:0;bottom:0;width:8px;cursor:col-resize;z-index:20;-webkit-app-region:no-drag;touch-action:none}
+#nd-np-grip::after{content:"";position:absolute;left:2px;top:0;bottom:0;width:2px;background:transparent;transition:background .15s}
+#nd-np-grip:hover::after,.nd-resizing #nd-np-grip::after{background:rgba(255,255,255,.35)}
+.nd-resizing,.nd-resizing *{cursor:col-resize !important;user-select:none !important}
+.nd-resizing .nk-np,.nd-resizing .nk-main,.nd-resizing .nk-topbar{transition:none !important}
 /* keep Nutty's top bar one piece across the window when the side panel (up next / read-along) is open */
 @media (min-width:1024px){.nk-topbar{right:0 !important}.nk-np{top:var(--topbar-size,60px) !important}}
 #nd-strip{position:fixed;top:0;left:0;right:0;height:var(--nd-h,36px);-webkit-app-region:drag;z-index:2147483646}
@@ -70,7 +76,33 @@ const W=window;W.__nd=W.__nd||{};
 const gap=()=>{const o=navigator.windowControlsOverlay;if(o&&o.visible){const r=o.getTitlebarAreaRect();return Math.max(0,innerWidth-(r.x+r.width))}return ${process.platform === 'win32' ? 140 : 0}};
 const find=()=>{const s=document.querySelector('button[aria-label="Search books"],button[aria-label*="search" i],input[type=search],input[placeholder*="Search" i]');let el=s;
   while(el&&el!==document.body){const r=el.getBoundingClientRect();if(r.top<=2&&r.height>=36&&r.height<=120&&r.width>=innerWidth*.5)return el;el=el.parentElement}return null};
+// resizable side panel: drag its left edge, double-click it for wide; remembered between launches
+const NPK='nd:np-size';
+const npStyle=()=>{let s=document.getElementById('nd-np-size');if(!s){s=document.createElement('style');s.id='nd-np-size';(document.head||document.documentElement).appendChild(s)}return s};
+const clampNp=w=>{const sb=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sidebar-w'))||76;return Math.round(Math.max(300,Math.min(w,innerWidth*0.7,innerWidth-sb-520)))};
+function setNp(w,save){if(w){w=clampNp(w);npStyle().textContent='@media (min-width:1024px){:root{--np-size:'+w+'px !important}}'}else npStyle().textContent='';
+  if(save){try{w?localStorage.setItem(NPK,String(w)):localStorage.removeItem(NPK)}catch(e){}}return w}
+W.__nd.setNp=setNp;W.__nd.setNpFrac=f=>setNp(f?innerWidth*f:0,true);
+function ensureGrip(){
+  if(!document.getElementById('nd-np-size')){let v=0;try{v=parseInt(localStorage.getItem(NPK))||0}catch(e){}setNp(v,false)}
+  const np=document.querySelector('.nk-np');if(!np||np.querySelector('#nd-np-grip'))return;
+  const g=document.createElement('div');g.id='nd-np-grip';g.title='Drag to resize. Double-click to switch between normal and wide.';np.appendChild(g);
+  g.addEventListener('mousedown',e=>e.preventDefault());
+  let lastDown=0;
+  const toggleWide=()=>{let cur=0;try{cur=parseInt(localStorage.getItem(NPK))||0}catch(e){}setNp(cur&&cur>innerWidth*0.45?0:innerWidth*0.55,true)};
+  g.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();
+    const now=Date.now();if(now-lastDown<400){lastDown=0;toggleWide();return}lastDown=now;
+    try{g.setPointerCapture(e.pointerId)}catch(_){}
+    document.documentElement.classList.add('nd-resizing');
+    const r=np.getBoundingClientRect(),off=r.width-(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--np-size'))||r.width);let raf=0,x=e.clientX;
+    const x0=x;let moved=false;
+    const mv=ev=>{x=ev.clientX;if(Math.abs(x-x0)>2)moved=true;if(moved&&!raf)raf=requestAnimationFrame(()=>{raf=0;setNp(r.right-x-off,false)})};
+    const up=()=>{removeEventListener('pointermove',mv,true);removeEventListener('pointerup',up,true);removeEventListener('pointercancel',up,true);
+      document.documentElement.classList.remove('nd-resizing');if(moved){lastDown=0;setNp(r.right-x-off,true)}};
+    addEventListener('pointermove',mv,true);addEventListener('pointerup',up,true);addEventListener('pointercancel',up,true)});
+}
 function apply(){
+  try{ensureGrip()}catch(e){}
   const bar=find(),old=document.querySelector('[data-nd-bar]');
   if(old&&old!==bar){old.removeAttribute('data-nd-bar');old.style.removeProperty('padding-right')}
   let strip=document.getElementById('nd-strip');
@@ -246,11 +278,20 @@ ipcMain.handle('discord:save', (_e, cfg) => {
 ipcMain.handle('open-external', (_e, url) => { if (/^https:\/\//.test(url)) shell.openExternal(url); });
 
 // ---------- themes (user styles, like the Stylus extension) ----------
-const BUILTIN_STYLES = [{ id: 'builtin:spotify-style', name: 'Spotify-style', file: path.join(__dirname, 'themes', 'spotify-style.css') }];
+const BUILTIN_STYLES = [
+  { id: 'builtin:almond-logo', name: 'Almond logo', defaultOn: true, css: () => {
+    let uri = ''; try { uri = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'assets', 'icon-128.png')).toString('base64'); } catch {}
+    return uri ? `/* Replaces Nutty's logo with the app's almond icon */\nimg[src$="/almond.png"], img[src*="/almond.png?"], .nk-sidebar__logo {\n  content: url("${uri}");\n  object-fit: contain;\n  border-radius: 22%;\n}\n` : '';
+  } },
+  { id: 'builtin:spotify-style', name: 'Spotify-style', file: path.join(__dirname, 'themes', 'spotify-style.css') },
+];
 const stylesDir = () => path.join(app.getPath('userData'), 'styles');
 function sState() {
   if (!state.styles) state.styles = { user: [], enabled: {} };
   state.styles.user = state.styles.user || []; state.styles.enabled = state.styles.enabled || {};
+  // built-in styles added in an update start in their default state once
+  state.styles.seen = state.styles.seen || [];
+  for (const b of BUILTIN_STYLES) if (!state.styles.seen.includes(b.id)) { state.styles.seen.push(b.id); if (b.defaultOn) state.styles.enabled[b.id] = true; }
   return state.styles;
 }
 function allStyles() {
@@ -263,6 +304,7 @@ function allStyles() {
 const safeId = (id) => /^u[a-z0-9]+$/.test(String(id));
 function readCss(id) {
   const b = BUILTIN_STYLES.find((x) => x.id === id);
+  if (b && b.css) return b.css();
   try { return fs.readFileSync(b ? b.file : path.join(stylesDir(), (safeId(id) ? id : 'x') + '.css'), 'utf8'); } catch { return ''; }
 }
 // Stylus/Stylish exports wrap rules in @-moz-document, which Chromium ignores: unwrap them
@@ -373,6 +415,13 @@ function appMenu() {
       ...allStyles().map((st) => ({ label: st.name, type: 'checkbox', checked: st.enabled, click: (m) => setStyleOn(st.id, m.checked) })),
       { type: 'separator' },
       { label: 'Manage themes…', accelerator: 'CmdOrCtrl+Shift+T', click: openThemes },
+    ] },
+    { label: 'Side panel width', submenu: [
+      { label: 'Normal', click: () => run('window.__nd&&window.__nd.setNpFrac(0)') },
+      { label: 'Wide', click: () => run('window.__nd&&window.__nd.setNpFrac(0.45)') },
+      { label: 'Extra wide', click: () => run('window.__nd&&window.__nd.setNpFrac(0.62)') },
+      { type: 'separator' },
+      { label: 'Tip: drag the panel\'s left edge, or double-click it', enabled: false },
     ] },
     { type: 'separator' },
     { label: 'Discord status settings…', accelerator: 'CmdOrCtrl+,', click: openDiscordSettings },
