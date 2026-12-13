@@ -77,10 +77,10 @@ function ensureRa(){const np=document.querySelector('.nk-np');
   for(const b of np.querySelectorAll('button,[role=tab]')){if(b.closest('#nd-side'))continue;const t=(b.textContent||'').trim().toLowerCase();if(t==='up next'||t==='chapters')b.classList.add('nd-hide')}
   try{renderSide()}catch(e){}
   if(np.querySelector('#nd-ra-btn'))return;
-  const b=document.createElement('button');b.id='nd-ra-btn';b.type='button';np.appendChild(b);
+  const b=document.createElement('button');b.id='nd-ra-btn';b.type='button';npTools(np).appendChild(b);
   b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();setRaFull(!raOn())});
   setRaFull(raOn());
-  if(!W.__nd.raKeys){W.__nd.raKeys=1;addEventListener('keydown',e=>{if(e.key==='Escape'&&raOn()&&!findOpen()){e.preventDefault();e.stopPropagation();setRaFull(false)}},true);
+  if(!W.__nd.raKeys){W.__nd.raKeys=1;addEventListener('keydown',e=>{if(e.key==='Escape'&&raOn()&&!findOpen()&&!document.getElementById('nd-modal')&&!document.getElementById('nd-pop')){e.preventDefault();e.stopPropagation();setRaFull(false)}},true);
     // sidebar links (Home, Browse, Library ...) shrink full-window read-along back to the side panel
     addEventListener('click',e=>{if(raOn()&&e.target&&e.target.closest&&e.target.closest('.nk-sidebar a,.nk-side-link,.nk-tabbar a'))setRaFull(false)},true)}}
 // word-by-word read-along: Nutty times each sentence; words inside it are timed by length,
@@ -238,8 +238,193 @@ function ensureFindBtn(){const np=document.querySelector('.nk-np');if(!np)return
   const has=!!np.querySelector('.nk-ra__lines');let b=np.querySelector('#nd-find-btn');
   if(!has){if(b)b.remove();return}
   if(b)return;
-  b=document.createElement('button');b.id='nd-find-btn';b.type='button';b.title='Find in read-along ('+(/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl+')+'F)';b.setAttribute('aria-label','Find in read-along');b.innerHTML=FIND_ICON;np.appendChild(b);
+  b=document.createElement('button');b.id='nd-find-btn';b.type='button';b.title='Find in read-along ('+(/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl+')+'F)';b.setAttribute('aria-label','Find in read-along');b.innerHTML=FIND_ICON;npTools(np).appendChild(b);
   b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();findOpen()?closeFind():openFind()})}
+// ---------- Spotify-style extras: sleep timer, listening stats, keyboard shortcuts, miniplayer data ----------
+const IS_MACISH=/Mac|iPhone|iPad/.test(navigator.platform)||document.documentElement.classList.contains('nd-mac');
+const MOD=IS_MACISH?'⌘':'Ctrl+';
+const MOON='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>';
+const MINI_ICON='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="11.5" y="11.5" width="7" height="6" rx="1" fill="currentColor" stroke="none"/></svg>';
+const MORE_ICON='<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+const ndAudio=()=>[...document.querySelectorAll('audio,video')].find(m=>m.currentSrc)||null;
+const isTyping=el=>!!el&&(el.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName||''));
+const fmtDur=s=>{s=Math.max(0,Math.round(s||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?(m?h+'h '+m+'m':h+'h'):m?m+'m':s?'<1m':'0m'};
+// what's playing: book, part, chapter and the chapter's start/end inside this part
+function nowInfo(){const a=ndAudio();if(!a)return null;
+  const md=navigator.mediaSession&&navigator.mediaSession.metadata;
+  const tEl=document.querySelector('.nk-bar__title'),sEl=document.querySelector('.nk-bar__sub');
+  const part=((tEl&&tEl.textContent)||(md&&md.title)||'').trim();
+  let book=((md&&md.album)||'').trim();if(!book)book=part.replace(/ +[0-9]+ *[-–] *[0-9]+$/,'').trim()||part;
+  let chapter=sEl?sEl.textContent.trim():'';if(chapter===book||chapter===part)chapter='';
+  const d=isFinite(a.duration)?a.duration:0,t=a.currentTime||0;
+  let ticks=[...document.querySelectorAll('.nk-bar .nk-scrub__tick')];if(!ticks.length)ticks=[...document.querySelectorAll('.nk-scrub__tick')];
+  let marks=ticks.map(e=>parseFloat(e.style.left)/100*d);
+  try{const c=ndCtx();if(c&&c.engine&&Array.isArray(c.engine.chapterMarks))marks=marks.concat(c.engine.chapterMarks.map(m=>m.t))}catch(e){}
+  marks=[...new Set(marks.filter(x=>x>0&&x<d).map(x=>Math.round(x*10)/10))].sort((x,y)=>x-y);
+  let cs=0,ce=d;for(const x of marks){if(x<=t+0.5)cs=x;else{ce=x;break}}
+  return {a:a,src:a.currentSrc,book:book,part:part,chapter:chapter,t:t,d:d,cs:cs,ce:ce,hasMarks:marks.length>0,rate:a.playbackRate||1,playing:!a.paused&&!a.ended,art:coverUrl()}}
+function ndToast(msg){let t=document.getElementById('nd-toast');
+  if(!t){t=document.createElement('div');t.id='nd-toast';t.setAttribute('role','status');document.documentElement.appendChild(t)}
+  if(document.body)t.style.fontFamily=getComputedStyle(document.body).fontFamily;
+  t.textContent=msg;t.classList.add('nd-show');clearTimeout(W.__nd.toastT);W.__nd.toastT=setTimeout(()=>t.classList.remove('nd-show'),2800)}
+// small menus and dialogs in the site's style
+function closePop(){const p=document.getElementById('nd-pop');if(p)p.remove()}
+function popMenu(anchor,title,items){closePop();const p=document.createElement('div');p.id='nd-pop';p.setAttribute('role','menu');
+  if(title){const h=document.createElement('div');h.className='nd-pop-head';h.textContent=title;p.appendChild(h)}
+  for(const it of items){
+    if(it.sep){const s=document.createElement('div');s.className='nd-pop-sep';p.appendChild(s);continue}
+    if(it.note){const n=document.createElement('div');n.className='nd-pop-note';n.textContent=it.note;p.appendChild(n);continue}
+    const b=document.createElement('button');b.type='button';b.className='nd-pop-item'+(it.on?' nd-on':'');b.setAttribute('role','menuitem');
+    const l=document.createElement('span');l.textContent=it.label;b.appendChild(l);
+    if(it.hint){const h=document.createElement('small');h.textContent=it.hint;b.appendChild(h)}
+    b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();closePop();try{it.run()}catch(_){}});p.appendChild(b)}
+  document.documentElement.appendChild(p);if(document.body)p.style.fontFamily=getComputedStyle(document.body).fontFamily;
+  const r=anchor&&anchor.getBoundingClientRect?anchor.getBoundingClientRect():(anchor||{left:innerWidth/2,right:innerWidth/2,top:innerHeight/2,bottom:innerHeight/2,width:0});
+  const pr=p.getBoundingClientRect();let x=r.left+(r.width||0)/2-pr.width/2;x=Math.max(8,Math.min(innerWidth-pr.width-8,x));
+  let y=r.top-pr.height-8;if(y<8)y=Math.max(8,Math.min(innerHeight-pr.height-8,r.bottom+8));
+  p.style.left=Math.round(x)+'px';p.style.top=Math.round(y)+'px';
+  const f=p.querySelector('.nd-pop-item');if(f&&!ND_IOS)f.focus({preventScroll:true});return p}
+function closeModal(){const m=document.getElementById('nd-modal');if(m)m.remove()}
+function ndModal(title,sub){closePop();closeModal();const m=document.createElement('div');m.id='nd-modal';
+  m.innerHTML='<div class="nd-modal-card" role="dialog" aria-modal="true"><button type="button" class="nd-modal-x" aria-label="Close">'+X_ICON+'</button><h2></h2><p class="nd-modal-sub"></p><div class="nd-modal-body"></div></div>';
+  m.querySelector('h2').textContent=title;const sp=m.querySelector('.nd-modal-sub');if(sub)sp.textContent=sub;else sp.remove();
+  m.addEventListener('pointerdown',e=>{if(e.target===m)closeModal()});m.querySelector('.nd-modal-x').addEventListener('click',closeModal);
+  document.documentElement.appendChild(m);if(document.body)m.style.fontFamily=getComputedStyle(document.body).fontFamily;
+  return m.querySelector('.nd-modal-body')}
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+// ---- sleep timer (Spotify: Now playing ... > Sleep timer) ----
+if(!W.__nd.sleep){const S={mode:'',end:0,src:'',cs:0,ce:0,vol:null,fadeA:null};const FADE=8;
+  const restore=()=>{if(S.fadeA&&S.vol!=null){try{S.fadeA.volume=S.vol}catch(e){}}S.fadeA=null;S.vol=null};
+  const fade=(a,rem)=>{if(ND_IOS||!a)return;if(rem>FADE){if(S.fadeA)restore();return}
+    if(!S.fadeA){S.fadeA=a;S.vol=a.volume}try{a.volume=Math.max(0,Math.min(1,S.vol*rem/FADE))}catch(e){}};
+  const stop=msg=>{const a=ndAudio();if(a&&!a.paused)a.pause();setTimeout(restore,400);S.mode='';S.end=0;if(msg)ndToast(msg);paint()};
+  const left=()=>{if(S.mode==='min')return Math.max(0,(S.end-Date.now())/1000);
+    if(S.mode==='chapter'){const n=nowInfo();return n?Math.max(0,(S.ce-n.t)/(n.rate||1)):0}return 0};
+  const label=()=>S.mode==='min'?fmtT(left()):S.mode==='chapter'?'End of chapter':'';
+  const badge=()=>S.mode==='min'?String(Math.max(1,Math.ceil(left()/60))):S.mode==='chapter'?'Ch':'';
+  function paint(){const on=!!S.mode,b=badge(),t=on?'Sleep timer · '+(S.mode==='min'?'stops in '+label():'stops at the end of this chapter'):'Sleep timer';
+    for(const x of document.querySelectorAll('.nd-sleep-btn')){x.classList.toggle('nd-on',on);const s=x.querySelector('.nd-sleep-left');if(s&&s.textContent!==b)s.textContent=b;if(x.title!==t){x.title=t;x.setAttribute('aria-label',t)}}}
+  function tick(){if(!S.mode)return;const n=nowInfo();
+    if(S.mode==='min'){const rem=left();if(n&&n.playing)fade(n.a,rem);if(rem<=0)stop('Sleep timer: paused. Good night.');else paint();return}
+    if(!n){paint();return}
+    if(n.src!==S.src){stop('Sleep timer: paused at the end of the chapter.');return}
+    if(n.t<S.cs-1||n.t>S.ce+5){S.cs=n.cs;S.ce=n.ce}// you skipped to another chapter: follow it
+    if(n.t>=S.ce-0.15||n.a.ended){if(n.t>S.ce+0.05&&n.t-S.ce<5&&S.ce<n.d)try{n.a.currentTime=S.ce}catch(e){}stop('Sleep timer: paused at the end of the chapter.');return}
+    if(n.playing)fade(n.a,(S.ce-n.t)/(n.rate||1));paint()}
+  setInterval(tick,250);
+  W.__nd.sleep={
+    set(mode,mins){restore();if(mode==='min'){S.mode='min';S.end=Date.now()+mins*60000;ndToast('Sleep timer set for '+(mins>=60?(mins/60)+(mins===60?' hour':' hours'):mins+' minutes')+'.')}
+      else{const n=nowInfo();if(!n){ndToast('Play a book first, then set the timer for the end of its chapter.');return}
+        S.mode='chapter';S.src=n.src;S.cs=n.cs;S.ce=n.ce;ndToast(n.hasMarks?'Sleep timer: stops at the end of this chapter.':'Sleep timer: stops at the end of this part.')}
+      paint()},
+    off(){if(!S.mode)return;restore();S.mode='';paint();ndToast('Sleep timer off.')},
+    state(){return {on:!!S.mode,mode:S.mode,label:label(),badge:badge()}},
+    paint:paint,
+    menu(anchor){const items=[];
+      if(S.mode)items.push({note:S.mode==='min'?'Stops in '+label():'Stops at the end of this chapter'});
+      [5,10,15,30,45,60].forEach(m=>items.push({label:m===60?'1 hour':m+' minutes',run:()=>W.__nd.sleep.set('min',m)}));
+      items.push({label:'End of chapter',on:S.mode==='chapter',run:()=>W.__nd.sleep.set('chapter')});
+      if(S.mode){items.push({sep:1});items.push({label:'Turn off timer',run:()=>W.__nd.sleep.off()})}
+      popMenu(anchor,'Sleep timer',items)}}}
+// ---- listening stats (kept on this device) ----
+if(!W.__nd.stats){const KEY='nd:stats';
+  const load=()=>{try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&o.v===1&&o.days&&o.books)return o}catch(e){}return {v:1,since:Date.now(),days:{},books:{}}};
+  let st=load(),dirty=0,last=Date.now();
+  const dayKey=d=>{d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+  const save=()=>{dirty=0;try{
+      const bk=Object.keys(st.books);if(bk.length>150)bk.sort((x,y)=>(st.books[x].last||0)-(st.books[y].last||0)).slice(0,bk.length-150).forEach(k=>delete st.books[k]);
+      const cut=dayKey(new Date(Date.now()-400*864e5));for(const k of Object.keys(st.days))if(k<cut)delete st.days[k];
+      localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+  setInterval(()=>{const now=Date.now(),dt=Math.min(2,Math.max(0,(now-last)/1000));last=now;
+    const n=nowInfo();if(!n||!n.playing||n.a.readyState<3)return;
+    const k=dayKey();st.days[k]=(st.days[k]||0)+dt;
+    const name=n.book||n.part||'Unknown';const e=st.books[name]||(st.books[name]={s:0});e.s+=dt;e.last=now;if(n.art&&n.art.length<500)e.art=n.art;
+    dirty+=dt;if(dirty>=15)save()},1000);
+  addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+  W.__nd.stats={data:()=>st,dayKey:dayKey,save:save,reset(){st={v:1,since:Date.now(),days:{},books:{}};save()}}}
+function openStats(){const S=W.__nd.stats,st=S.data();
+  const since=new Date(st.since||Date.now()).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+  const body=ndModal('Your listening','Counted on this '+(ND_IOS?'device':'computer')+' since '+since+'.');
+  const day=i=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-i);return d};
+  const val=i=>st.days[S.dayKey(day(i))]||0;
+  let week=0;for(let i=0;i<7;i++)week+=val(i);
+  let all=0;for(const k in st.days)all+=st.days[k];
+  let streak=0;for(let i=val(0)>=60?0:1;i<400&&val(i)>=60;i++)streak++;
+  const tiles=el('div','nd-st-tiles');
+  [['Today',fmtDur(val(0))],['Last 7 days',fmtDur(week)],['Day streak',String(streak)],['All time',fmtDur(all)]].forEach(([k,v])=>{const t=el('div','nd-st-tile');t.append(el('b',null,v),el('span',null,k));tiles.appendChild(t)});
+  body.appendChild(tiles);
+  const chart=el('div','nd-st-chart');let max=60;for(let i=0;i<7;i++)max=Math.max(max,val(i));
+  for(let i=6;i>=0;i--){const c=el('div','nd-st-col'+(i===0?' nd-today':''));const v=val(i);
+    const bar=el('div','nd-st-bar');bar.style.height=Math.max(3,Math.round(v/max*100))+'%';bar.title=fmtDur(v);
+    const wrap=el('div','nd-st-barwrap');wrap.appendChild(bar);
+    c.append(el('small',null,v?fmtDur(v):''),wrap,el('span',null,i===0?'Today':day(i).toLocaleDateString(undefined,{weekday:'short'})));chart.appendChild(c)}
+  body.appendChild(chart);
+  const top=Object.entries(st.books).sort((x,y)=>y[1].s-x[1].s).slice(0,5);
+  body.appendChild(el('h3','nd-st-h','Top books'));
+  if(!top.length)body.appendChild(el('p','nd-st-empty','Play something and it will show up here.'));
+  const tmax=top.length?top[0][1].s:1;
+  top.forEach(([name,b],i)=>{const row=el('div','nd-st-row');row.appendChild(el('span','nd-st-rank',String(i+1)));
+    const img=el('img','nd-st-art');img.alt='';if(b.art)img.src=b.art;else img.classList.add('nd-st-noart');img.onerror=()=>{img.removeAttribute('src');img.classList.add('nd-st-noart')};row.appendChild(img);
+    const mid=el('div','nd-st-mid');mid.appendChild(el('div','nd-st-name',name));const meter=el('div','nd-st-meter');const f=el('i');f.style.width=Math.max(4,Math.round(b.s/tmax*100))+'%';meter.appendChild(f);mid.appendChild(meter);row.appendChild(mid);
+    row.appendChild(el('span','nd-st-time',fmtDur(b.s)));body.appendChild(row)});
+  const foot=el('div','nd-st-foot');const rs=el('button','nd-st-reset','Reset stats');rs.type='button';let armed=false;
+  rs.addEventListener('click',()=>{if(!armed){armed=true;rs.textContent='Click again to reset';setTimeout(()=>{armed=false;rs.textContent='Reset stats'},3000);return}S.reset();openStats()});
+  foot.appendChild(rs);body.appendChild(foot)}
+// ---- keyboard shortcuts ----
+function focusSearch(){const pick=()=>[...document.querySelectorAll('.nk-topbar input,input[type=search],input[placeholder*="Search" i]')].find(i=>i.getClientRects().length&&!i.closest('#nd-find'));
+  let i=pick();if(i){i.focus();try{i.select()}catch(e){}return}
+  const b=document.querySelector('.nk-topbar__search,button[aria-label="Search books"],a[aria-label*="search" i],button[aria-label*="search" i]');if(b)b.click();
+  setTimeout(()=>{const j=pick();if(j)j.focus()},180)}
+function openShortcuts(){const mac=IS_MACISH,desk=!ND_IOS;
+  const body=ndModal('Keyboard shortcuts');
+  const groups=[['Playback',[['Shift+←','Back 10 seconds'],['Shift+→','Forward 10 seconds']].concat(desk?[[mac?'⌘⇧M':'Ctrl+Shift+M','Miniplayer']]:[])],
+    ['Read-along',[[MOD+'F','Find in read-along'],['Enter / Shift+Enter','Next / previous match'],[MOD+'Enter','Play from the match'],[desk?(mac?'⌘⇧F':'F10'):'','Full-window read-along'],['Esc','Close find, exit full window']].filter(r=>r[0])],
+    ['App',[[MOD+'K','Search books'],[MOD+'/','Show these shortcuts']].concat(desk?[[mac?'⌘⇧T':'Ctrl+Shift+T','Themes'],[mac?'⌘,':'Ctrl+,','Discord status'],[mac?'⌘= / ⌘- / ⌘0':'Ctrl+= / Ctrl+- / Ctrl+0','Zoom in / out / reset'],[mac?'⌘[ / ⌘]':'Alt+← / Alt+→','Back / forward'],[mac?'⌘R':'Ctrl+R','Reload']]:[]).concat(desk&&!mac?[['F11','Full screen']]:[])]];
+  for(const [g,rows] of groups){body.appendChild(el('h3','nd-st-h',g));const tb=el('div','nd-keys');
+    for(const [k,what] of rows){const r=el('div','nd-key-row');r.appendChild(el('span',null,what));const kk=el('span','nd-key-combo');
+      k.split(' / ').forEach((part,ix)=>{if(ix)kk.appendChild(el('i',null,'/'));kk.appendChild(el('kbd',null,part))});r.appendChild(kk);tb.appendChild(r)}
+    body.appendChild(tb)}}
+if(!W.__nd.xKeys){W.__nd.xKeys=1;
+  addEventListener('keydown',e=>{const k=(e.key||'').toLowerCase(),mod=e.ctrlKey||e.metaKey;
+    if(mod&&!e.shiftKey&&!e.altKey&&(k==='k'||k==='l')){e.preventDefault();e.stopImmediatePropagation();closeModal();focusSearch();return}
+    if(mod&&e.shiftKey&&k==='m'&&!ND_IOS&&window.ndApp){e.preventDefault();e.stopImmediatePropagation();window.ndApp.action('mini');return}
+    if(mod&&(k==='/'||k==='?')){e.preventDefault();e.stopImmediatePropagation();document.getElementById('nd-modal')?closeModal():openShortcuts();return}
+    if(k==='escape'&&(document.getElementById('nd-pop')||document.getElementById('nd-modal'))){e.preventDefault();e.stopImmediatePropagation();if(document.getElementById('nd-pop'))closePop();else closeModal();return}
+    if(isTyping(e.target))return;
+    if(e.shiftKey&&!mod&&!e.altKey&&(k==='arrowleft'||k==='arrowright')){const a=ndAudio();if(a){e.preventDefault();e.stopImmediatePropagation();a.currentTime=Math.max(0,a.currentTime+(k==='arrowleft'?-10:10))}}},true);
+  addEventListener('pointerdown',e=>{const p=document.getElementById('nd-pop');if(p&&!p.contains(e.target)&&!(e.target.closest&&e.target.closest('.nd-sleep-btn,.nd-more-btn')))closePop()},true);
+  addEventListener('resize',closePop)}
+// ---- buttons: player bar (desktop) and the now-playing panel ----
+function npTools(np){let t=np.querySelector('#nd-np-tools');if(!t){t=document.createElement('div');t.id='nd-np-tools';np.appendChild(t)}return t}
+function sleepBtn(cls){const b=document.createElement('button');b.type='button';b.className='nd-sleep-btn '+cls;b.innerHTML=MOON+'<span class="nd-sleep-left"></span>';b.title='Sleep timer';b.setAttribute('aria-label','Sleep timer');
+  b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(document.getElementById('nd-pop'))closePop();else W.__nd.sleep.menu(b)});return b}
+function moreMenu(anchor){const items=[{label:'Sleep timer…',run:()=>W.__nd.sleep.menu(anchor)},{label:'Listening stats',run:openStats}];
+  if(window.ndApp){items.push({sep:1});items.push({label:'App settings…',run:()=>window.ndApp.menu(0,0)});items.push({label:'Check for updates',run:()=>window.ndApp.action('updates')})}
+  popMenu(anchor,ND_IOS?'Nutty app':'Desktop app',items)}
+function ensureBarTools(){const bar=document.querySelector('.nk-bar');let g=document.getElementById('nd-bar-tools');
+  if(!bar||innerWidth<900){if(g)g.remove();return}
+  if(g&&bar.contains(g))return;if(g)g.remove();
+  const ref=bar.querySelector('button[aria-label="Up next"],button[aria-label*="Read-along" i],button[aria-label*="queue" i],button[aria-label*="volume" i],button[aria-label*="mute" i]');
+  const host=ref&&ref.parentElement;if(!host)return;
+  g=document.createElement('div');g.id='nd-bar-tools';
+  if(!ND_IOS&&window.ndApp){const m=document.createElement('button');m.type='button';m.className='nd-bar-btn nd-mini-btn';m.innerHTML=MINI_ICON;m.title='Miniplayer ('+(IS_MACISH?'⌘⇧M':'Ctrl+Shift+M')+')';m.setAttribute('aria-label','Miniplayer');
+    m.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();window.ndApp.action('mini')});g.appendChild(m)}
+  g.appendChild(sleepBtn('nd-bar-btn'));host.insertBefore(g,host.firstChild)}
+function ensureExtras(){const np=document.querySelector('.nk-np');
+  if(np){const t=npTools(np);if(!t.querySelector('.nd-sleep-btn'))t.appendChild(sleepBtn('nd-tool'));
+    if(ND_IOS&&!t.querySelector('.nd-more-btn')){const m=document.createElement('button');m.type='button';m.className='nd-tool nd-more-btn';m.innerHTML=MORE_ICON;m.title='More';m.setAttribute('aria-label','More');
+      m.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(document.getElementById('nd-pop'))closePop();else moreMenu(m)});t.appendChild(m)}}
+  try{ensureBarTools()}catch(e){}
+  W.__nd.sleep.paint()}
+// what the desktop miniplayer shows
+W.__nd.nowState=()=>{const n=nowInfo();if(!n)return {has:false};
+  const ln=document.querySelector('.nk-ra__line[data-active]');let nx=ln&&ln.nextElementSibling;while(nx&&!(nx.classList&&nx.classList.contains('nk-ra__line')))nx=nx.nextElementSibling;
+  let cueS=0,cueE=0;
+  if(ln){try{const tx=ln.textContent||'',cues=getCues();if(cues){let c=null;for(const q of cues){if(q.text===tx&&n.t>=q.start-0.3&&n.t<=(q.end||q.start)+0.6){c=q;break}}
+    if(!c)c=cues.find(q=>q.text===tx)||null;if(c&&c.end>c.start){cueS=c.start;cueE=c.end}}}catch(e){}}
+  return {wbw:wbwOn,cueS:cueS,cueE:cueE,has:true,book:n.book,part:n.part,chapter:n.chapter,t:n.t,d:n.d,cs:n.cs,ce:n.ce,hasMarks:n.hasMarks,playing:n.playing,rate:n.rate,art:(()=>{try{return n.art&&n.art.length<2000?new URL(n.art,location.href).href:''}catch(e){return ''}})(),
+    line:ln?(ln.textContent||'').trim():'',next:nx?(nx.textContent||'').trim():'',sleep:W.__nd.sleep.state()}};
+W.__nd.openStats=openStats;W.__nd.openShortcuts=openShortcuts;
 // app settings live in the profile-picture dropdown
 function ensureAcct(){const btn=document.querySelector('[aria-label="Account menu"]');
   if(!btn||btn.getAttribute('aria-expanded')!=='true')return;
@@ -252,11 +437,12 @@ function ensureAcct(){const btn=document.querySelector('[aria-label="Account men
   const item=(label,act,hint)=>{const b=document.createElement('button');b.type='button';b.className='nk-menu__item nd-acct-item';b.setAttribute('role','menuitem');
     const l=document.createElement('span');l.textContent=label;b.appendChild(l);if(hint){const h=document.createElement('small');h.textContent=hint;b.appendChild(h)}
     b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const r=b.getBoundingClientRect();
-      try{if(act==='ra')W.__nd.toggleRaFull();else if(window.ndApp)window.ndApp.action(act,Math.round(r.left),Math.round(r.bottom))}catch(_){}
+      try{if(act==='ra')W.__nd.toggleRaFull();else if(act==='sleep')setTimeout(()=>W.__nd.sleep.menu(r),0);else if(act==='stats')setTimeout(openStats,0);else if(act==='keys')setTimeout(openShortcuts,0);else if(window.ndApp)window.ndApp.action(act,Math.round(r.left),Math.round(r.bottom))}catch(_){}
       try{if(btn.getAttribute('aria-expanded')==='true')btn.click()}catch(_){}});
     return b};
-  if(ND_IOS)sec.append(item('App settings…','menu'),item('Read-along full window','ra'),item('Check for updates','updates'));
-  else sec.append(item('App settings…','menu'),item('Themes…','themes','Ctrl+Shift+T'),item('Discord status…','discord','Ctrl+,'),item('Read-along full window','ra','F10'),item('Check for updates','updates'));
+  const mac=IS_MACISH;
+  if(ND_IOS)sec.append(item('App settings…','menu'),item('Sleep timer…','sleep'),item('Listening stats','stats'),item('Read-along full window','ra'),item('Check for updates','updates'));
+  else sec.append(item('App settings…','menu'),item('Sleep timer…','sleep'),item('Listening stats','stats'),item('Miniplayer','mini',mac?'⌘⇧M':'Ctrl+Shift+M'),item('Themes…','themes',mac?'⌘⇧T':'Ctrl+Shift+T'),item('Discord status…','discord',mac?'⌘,':'Ctrl+,'),item('Read-along full window','ra',mac?'⌘⇧F':'F10'),item('Keyboard shortcuts','keys',mac?'⌘/':'Ctrl+/'),item('Check for updates','updates'));
   menu.appendChild(sec)}
 // overlay scrollbar for the page (sits on top of the content, fades out when idle)
 function ensureSb(){
@@ -330,6 +516,7 @@ function apply(){
   try{if(wbwOn&&document.querySelector('.nk-ra__lines'))wbwStart()}catch(e){}
   try{ensureRa()}catch(e){}
   try{ensureFindBtn();placeFind()}catch(e){}
+  try{ensureExtras()}catch(e){}
   if(!ND_IOS){try{ensureSb()}catch(e){}}
   const sb=document.querySelector('.nk-sidebar');if(sb&&sb.scrollLeft)sb.scrollLeft=0;
   const bar=find(),old=document.querySelector('[data-nd-bar]');

@@ -1,22 +1,22 @@
 {
-  "version": "1.6.0",
+  "version": "1.6.1",
   "files": [
     {
       "name": "nd.js",
-      "path": "ios/1.6.0/nd.js",
-      "sha256": "725bc5d04b200c5ac2a55fd6bc9d9eb232face4540343746583caf54a3eb72f7"
+      "path": "ios/1.6.1/nd.js",
+      "sha256": "321d2a935a7caba5bd391b46b6b598170e290191c5550986b6edb22f74dba655"
     },
     {
       "name": "nd.css",
-      "path": "ios/1.6.0/nd.css",
+      "path": "ios/1.6.1/nd.css",
       "sha256": "6e2a277adb5f539741e7121212c44cb4691ace560ce0325c565531840e82ed44"
     },
     {
       "name": "spotify-style.css",
-      "path": "ios/1.6.0/spotify-style.css",
+      "path": "ios/1.6.1/spotify-style.css",
       "sha256": "c0aa4e7f6b53363ef71e6d00fe589510d648b352e954e53aea86270387727963"
     }
   ],
-  "notes": "Spotify-style extras: sleep timer (minutes or end of chapter, with fade-out), listening stats, a miniplayer window (Ctrl+Shift+M), and keyboard shortcuts (Ctrl+K search, Shift+arrows to seek, Ctrl+/ for the list).",
+  "notes": "Miniplayer shows the whole sentence (text shrinks to fit) with the word-by-word highlight.",
   "date": "2026-12-13"
 }

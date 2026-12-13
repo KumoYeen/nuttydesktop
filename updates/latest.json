@@ -1,9 +1,9 @@
 {
-  "version": "1.6.0",
-  "bundle": "app-1.6.0.bundle",
-  "sha256": "969a792ff20350490b04c3d167ce330d71b2d4291ca4a17b7d3ad98b902fd4f8",
+  "version": "1.6.1",
+  "bundle": "app-1.6.1.bundle",
+  "sha256": "b67f674117fe9ce29349b25a1c79b5a1274837515293fc477346dc5a70270f7c",
   "minBoot": 1,
-  "notes": "Spotify-style extras: sleep timer (minutes or end of chapter, with fade-out), listening stats, a miniplayer window (Ctrl+Shift+M), and keyboard shortcuts (Ctrl+K search, Shift+arrows to seek, Ctrl+/ for the list).",
+  "notes": "Miniplayer shows the whole sentence (text shrinks to fit) with the word-by-word highlight.",
   "date": "2026-12-13",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }

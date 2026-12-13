@@ -16,10 +16,15 @@ main[hidden],#empty[hidden]{display:none}
 #meta{min-width:0}
 #book{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #chap{margin-top:2px;color:rgba(255,255,255,.65);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#lines{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:6px;overflow:hidden}
-#lines p{margin:0;transition:opacity .25s}
-#cur{font-size:17px;font-weight:700;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#lines{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:safe center;gap:6px;overflow-y:auto;scrollbar-width:none;mask-image:linear-gradient(180deg,transparent 0,#000 6px,#000 calc(100% - 6px),transparent 100%)}
+#lines::-webkit-scrollbar{display:none}
+#lines p{margin:0;flex:none;transition:opacity .25s}
+#cur{font-size:18px;font-weight:700;line-height:1.3}
+#cur.wbw .w{color:rgba(255,255,255,.42);transition:color .12s}
+#cur.wbw .w.done{color:#fff}
+#cur.wbw .w.now{color:#fff;background:rgba(255,255,255,.16);border-radius:4px;box-shadow:0 0 0 2px rgba(255,255,255,.16)}
 #nxt{font-size:14px;color:rgba(255,255,255,.45);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#nxt[hidden]{display:none}
 #lines.empty{display:none}
 #track{position:relative;height:14px;cursor:pointer;display:flex;align-items:center}
 #track::before{content:"";position:absolute;left:0;right:0;height:4px;border-radius:2px;background:rgba(255,255,255,.22)}
@@ -44,4 +49,4 @@ main[hidden],#empty[hidden]{display:none}
 @media (max-height:150px){#prog{display:none}#art{width:44px;height:44px}}
 @media (max-width:300px){#ctl .side{display:none}#ctl{justify-content:center;gap:14px}}
 /* big window: lyrics-style read-along */
-@media (min-height:340px){#art{width:72px;height:72px}#cur{font-size:22px;-webkit-line-clamp:5}#nxt{font-size:16px;-webkit-line-clamp:3}}
+@media (min-height:340px){#art{width:72px;height:72px}#nxt{font-size:16px;-webkit-line-clamp:3}}
