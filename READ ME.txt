@@ -30,7 +30,7 @@ The Discord desktop app must be open. Turn it on or off any time from the tray m
 
 Automatic updates (new in v1.4)
 The app updates itself from github.com/KumoYeen/nuttydesktop, like Discord:
-- On start it checks for a new version (a small "Checking for updates…" window may appear briefly).
+- Every time it starts, a small window shows "Checking for updates…" and installs any update first.
 - While open it checks every 4 hours; when an update is ready you get a notification and
   ⋯ > "Restart to update". Otherwise it applies the next time you open the app.
 - ⋯ > Check for updates checks right away; the menu also shows the version you're on.

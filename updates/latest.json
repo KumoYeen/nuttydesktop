@@ -1,7 +1,7 @@
 {
   "version": "1.4.0",
   "bundle": "app-1.4.0.bundle",
-  "sha256": "ad670ae62da9898077d3b28a7c8fc8123ec18ab317b2c91abe9c6c5ad558b473",
+  "sha256": "370914943621a80acb25575a8b56d65549312e1f63c4366150808e580ece3bcf",
   "minBoot": 1,
   "notes": "Auto-updates, themes, Discord status",
   "date": "2026-12-13",
