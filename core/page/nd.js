@@ -210,7 +210,16 @@ function ensureGrip(){
       document.documentElement.classList.remove('nd-resizing');if(moved){lastDown=0;setNp(r.right-x-off,true)}};
     addEventListener('pointermove',mv,true);addEventListener('pointerup',up,true);addEventListener('pointercancel',up,true)});
 }
+let lastBottom='';
+function reportBottom(){
+  if(!window.ndApp||typeof window.ndApp.bottom!=='function')return;
+  let el=document.elementFromPoint(innerWidth/2,innerHeight-2),c='';
+  while(el&&el.nodeType===1){const b=getComputedStyle(el).backgroundColor;if(b&&b!=='transparent'&&b.indexOf('rgba(0, 0, 0, 0)')!==0){c=b;break}el=el.parentElement}
+  if(!c)c=getComputedStyle(document.body||document.documentElement).backgroundColor||'';
+  if(c&&c!==lastBottom){lastBottom=c;try{window.ndApp.bottom(c)}catch(e){}}
+}
 function apply(){
+  if(ND_IOS){try{reportBottom()}catch(e){}}
   try{ensureGrip()}catch(e){}
   try{ensureAcct()}catch(e){}
   try{if(wbwOn&&document.querySelector('.nk-ra__lines'))wbwStart()}catch(e){}

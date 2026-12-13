@@ -47,9 +47,11 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         view.addSubview(webView)
         NSLayoutConstraint.activate([
             webView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            webView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            webView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            webView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            webView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+            // Stop above the home indicator so the site's bottom tab bar and mini player sit in the
+            // touchable area; the strip underneath is filled with the tab bar's own colour.
+            webView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
         ])
 
         var start = Self.site
@@ -91,7 +93,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
           setInterval(function(){if(!document.getElementById('nd-user-css'))put();},1000);
           window.ndApp={
             menu:function(){window.webkit.messageHandlers.nd.postMessage({action:'settings'});},
-            action:function(n){window.webkit.messageHandlers.nd.postMessage({action:String(n)});}
+            action:function(n){window.webkit.messageHandlers.nd.postMessage({action:String(n)});},
+            bottom:function(c){window.webkit.messageHandlers.nd.postMessage({action:'bottom',color:String(c)});}
           };
         })();
         """
@@ -111,9 +114,23 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any], let action = body["action"] as? String else { return }
         switch action {
+        case "bottom":
+            if let c = body["color"] as? String, let color = Self.cssColor(c) {
+                UIView.animate(withDuration: 0.2) { self.view.backgroundColor = color }
+            }
         case "updates": checkForUpdates(manual: true)
         default: showSettings()
         }
+    }
+
+    /// Parses "rgb(r, g, b)" / "rgba(r, g, b, a)" from getComputedStyle.
+    static func cssColor(_ s: String) -> UIColor? {
+        guard let open = s.firstIndex(of: "("), let close = s.lastIndex(of: ")") else { return nil }
+        let parts = s[s.index(after: open)..<close].split(separator: ",").map { Double($0.trimmingCharacters(in: .whitespaces)) ?? 0 }
+        guard parts.count >= 3 else { return nil }
+        let a = parts.count >= 4 ? parts[3] : 1
+        if a < 0.5 { return nil }
+        return UIColor(red: parts[0] / 255, green: parts[1] / 255, blue: parts[2] / 255, alpha: 1)
     }
 
     private func showSettings() {
