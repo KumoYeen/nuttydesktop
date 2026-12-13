@@ -58,6 +58,10 @@ const BAR_CSS = `
 [data-nd-bar] a,[data-nd-bar] button,[data-nd-bar] input,[data-nd-bar] select,[data-nd-bar] textarea,
 [data-nd-bar] [role=button],[data-nd-bar] [role=search],[data-nd-bar] [role=menu],[data-nd-bar] [tabindex]{-webkit-app-region:no-drag}
 [role=dialog],dialog,[aria-modal=true],[data-nd-ov]{-webkit-app-region:no-drag}
+/* the sidebar never scrolls sideways */
+.nk-sidebar{overflow-x:hidden !important}
+/* the Nutty Audiobooks logo/name doesn't navigate in the app */
+.nk-sidebar__brand{pointer-events:none !important;cursor:default !important}
 /* resizable side panel (Up next / Chapters / Read-along) */
 #nd-np-grip{position:absolute;left:0;top:0;bottom:0;width:8px;cursor:col-resize;z-index:20;-webkit-app-region:no-drag;touch-action:none}
 #nd-np-grip::after{content:"";position:absolute;left:2px;top:0;bottom:0;width:2px;background:transparent;transition:background .15s}
@@ -74,7 +78,8 @@ const BAR_CSS = `
 const BAR_JS = `(()=>{
 const W=window;W.__nd=W.__nd||{};
 const gap=()=>{const o=navigator.windowControlsOverlay;if(o&&o.visible){const r=o.getTitlebarAreaRect();return Math.max(0,innerWidth-(r.x+r.width))}return ${process.platform === 'win32' ? 140 : 0}};
-const find=()=>{const s=document.querySelector('button[aria-label="Search books"],button[aria-label*="search" i],input[type=search],input[placeholder*="Search" i]');let el=s;
+const find=()=>{const tb=document.querySelector('.nk-topbar');if(tb){const r=tb.getBoundingClientRect();if(r.height>=36&&r.top<=2&&r.width>=innerWidth*.4)return tb}
+  const s=document.querySelector('button[aria-label="Search books"],button[aria-label*="search" i],input[type=search],input[placeholder*="Search" i]');let el=s;
   while(el&&el!==document.body){const r=el.getBoundingClientRect();if(r.top<=2&&r.height>=36&&r.height<=120&&r.width>=innerWidth*.5)return el;el=el.parentElement}return null};
 // resizable side panel: drag its left edge, double-click it for wide; remembered between launches
 const NPK='nd:np-size';
@@ -103,6 +108,7 @@ function ensureGrip(){
 }
 function apply(){
   try{ensureGrip()}catch(e){}
+  const sb=document.querySelector('.nk-sidebar');if(sb&&sb.scrollLeft)sb.scrollLeft=0;
   const bar=find(),old=document.querySelector('[data-nd-bar]');
   if(old&&old!==bar){old.removeAttribute('data-nd-bar');old.style.removeProperty('padding-right')}
   let strip=document.getElementById('nd-strip');
