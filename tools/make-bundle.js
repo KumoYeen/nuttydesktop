@@ -26,3 +26,20 @@ fs.writeFileSync(path.join(out, 'latest.json'), JSON.stringify(manifest, null, 2
 const old = fs.readdirSync(out).filter((f) => /^app-[\d.]+\.bundle$/.test(f) && f !== name).sort((a, b) => fs.statSync(path.join(out, b)).mtimeMs - fs.statSync(path.join(out, a)).mtimeMs);
 for (const f of old.slice(2)) fs.unlinkSync(path.join(out, f));
 console.log(`Packed ${Object.keys(files).length} files into ${name} (${buf.length} bytes)`);
+
+// iOS: the app downloads only the shared page features, from a versioned folder so the files always match the manifest
+const IOS_FILES = ['page/nd.js', 'page/nd.css', 'themes/spotify-style.css'];
+const iosRoot = path.join(out, 'ios');
+const iosDir = path.join(iosRoot, version);
+fs.rmSync(iosDir, { recursive: true, force: true });
+fs.mkdirSync(iosDir, { recursive: true });
+const iosEntries = IOS_FILES.map((rel) => {
+  const data = fs.readFileSync(path.join(core, rel));
+  const flat = rel.split('/').pop();
+  fs.writeFileSync(path.join(iosDir, flat), data);
+  return { name: flat, path: `ios/${version}/${flat}`, sha256: crypto.createHash('sha256').update(data).digest('hex') };
+});
+fs.writeFileSync(path.join(out, 'ios.json'), JSON.stringify({ version, files: iosEntries, notes, date: manifest.date }, null, 2) + '\n');
+const iosOld = fs.readdirSync(iosRoot).filter((d) => d !== version && /^\d+\.\d+\.\d+$/.test(d)).sort((a, b) => fs.statSync(path.join(iosRoot, b)).mtimeMs - fs.statSync(path.join(iosRoot, a)).mtimeMs);
+for (const d of iosOld.slice(1)) fs.rmSync(path.join(iosRoot, d), { recursive: true, force: true });
+console.log(`iOS features ${version}: ${iosEntries.map((e) => e.name).join(', ')}`);

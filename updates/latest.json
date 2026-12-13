@@ -1,9 +1,9 @@
 {
-  "version": "1.5.0",
-  "bundle": "app-1.5.0.bundle",
-  "sha256": "6db2c6d75cf967aaa8c4848c109f51f0782d03b976d176d744033627c1b4094a",
+  "version": "1.5.1",
+  "bundle": "app-1.5.1.bundle",
+  "sha256": "8b23f69b67156d982614c96937080acf002ed6542feef92371038d9189866288",
   "minBoot": 1,
-  "notes": "macOS support (traffic lights, menus, Dock, hide on close, vibrancy)",
+  "notes": "Shared page features (desktop + iOS)",
   "date": "2026-12-13",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }

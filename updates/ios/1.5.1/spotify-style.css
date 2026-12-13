@@ -1,0 +1,97 @@
+/* ==UserStyle==
+@name         Spotify-style
+@description  Spotify's layout and shapes (floating rounded panels, centred search, hover cards, sentence-case headings) in Nutty's own colours.
+@version      1.1
+==/UserStyle== */
+
+/* All colours come from Nutty's own palette (--paper-*, --ink-*, --hover-fill ...).
+   Change these two to adjust the look: */
+:root {
+  --sp-gap: 8px;                 /* space between the panels */
+  --sp-panel: var(--paper-1);    /* panel colour (Nutty's sidebar grey) */
+}
+
+/* ---------- headings: bold sentence case instead of condensed capitals ---------- */
+h1, h2, h3, .nk-page-title, .nk-section-title, .nk-book-title, .nk-hero__title,
+.nk-fp__title, .nk-np__title, .nk-mbar__title, .nk-resume__title {
+  font-family: interExt, inter, "Segoe UI", system-ui, sans-serif !important;
+  text-transform: none !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.03em !important;
+}
+.nk-eyebrow { text-transform: none !important; letter-spacing: 0 !important; font-size: 14px !important; }
+
+/* ---------- layout: rounded panels floating on the background ---------- */
+@media (min-width: 1024px) {
+  .nk-topbar { left: 0 !important; border-bottom: 0 !important; }
+  .nk-sidebar {
+    top: var(--topbar-size) !important;
+    left: var(--sp-gap) !important;
+    bottom: calc(var(--bar-h, 0px) + var(--sp-gap)) !important;
+    width: calc(var(--sidebar-size) - var(--sp-gap)) !important;
+    height: auto !important;
+    background: var(--sp-panel) !important;
+    border: 0 !important;
+    border-radius: 8px;
+  }
+  .nk-main {
+    padding-left: calc(var(--sidebar-w) + var(--sp-gap)) !important;
+    padding-right: calc(var(--np-w, 0px) + var(--sp-gap)) !important;
+  }
+  /* the main panel's rounded background */
+  .nk-main::before {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    top: var(--topbar-h);
+    left: calc(var(--sidebar-w) + var(--sp-gap));
+    right: calc(var(--np-w, 0px) + var(--sp-gap));
+    bottom: calc(var(--bar-h, 0px) + var(--sp-gap));
+    border-radius: 8px;
+    background: var(--sp-panel);
+    pointer-events: none;
+  }
+  .nk-np {
+    top: var(--topbar-size) !important;
+    right: var(--sp-gap) !important;
+    bottom: calc(var(--bar-h, 0px) + var(--sp-gap)) !important;
+    width: calc(var(--np-size) - var(--sp-gap)) !important;
+    border: 0 !important;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .nk-bar { border-top: 0 !important; }
+}
+
+/* book page header image follows the panel's rounded corners */
+.nk-book-hero { border-radius: 8px 8px 0 0; overflow: hidden; }
+
+/* ---------- search: centred pill ---------- */
+.nk-topbar__search {
+  margin-inline: auto !important;
+  max-width: 480px;
+  border-radius: 999px !important;
+}
+
+/* ---------- cards: padded tiles that light up on hover ---------- */
+.nk-card {
+  padding: 12px;
+  border-radius: 8px;
+  transition: background-color .3s ease;
+}
+.nk-card:hover { background: var(--hover-fill); }
+.nk-card__play { bottom: 8px !important; right: 8px !important; }
+
+/* ---------- buttons: pill shapes and a little lift on hover ---------- */
+.nk-btn--secondary, .nk-btn--outline, .nk-btn--ghost { border-radius: 999px !important; }
+.nk-play:hover, .nk-btn--primary:hover, .nk-book-actions__play:hover { scale: 1.04; }
+
+/* ---------- sidebar library rows ---------- */
+.nk-side-link, .nk-side-book { border-radius: 6px; }
+
+/* ---------- slim scrollbars that show on hover ---------- */
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: transparent; }
+:hover::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .3); }
+::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, .5); }

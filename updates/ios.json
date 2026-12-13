@@ -1,0 +1,22 @@
+{
+  "version": "1.5.1",
+  "files": [
+    {
+      "name": "nd.js",
+      "path": "ios/1.5.1/nd.js",
+      "sha256": "15509c3a7e3943aa38679afe133b19001e08fb283a3ef14676a6eace57fa6570"
+    },
+    {
+      "name": "nd.css",
+      "path": "ios/1.5.1/nd.css",
+      "sha256": "dad26522c8d2301485e8dc7fba05cc4d4350caca28c16e93cb7b36f942fdf80d"
+    },
+    {
+      "name": "spotify-style.css",
+      "path": "ios/1.5.1/spotify-style.css",
+      "sha256": "c0aa4e7f6b53363ef71e6d00fe589510d648b352e954e53aea86270387727963"
+    }
+  ],
+  "notes": "Shared page features (desktop + iOS)",
+  "date": "2026-12-13"
+}
