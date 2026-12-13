@@ -1,9 +1,9 @@
 {
-  "version": "1.4.4",
-  "bundle": "app-1.4.4.bundle",
-  "sha256": "4228a87fe10e81de38c3a4626e2fcb6f77e25deeb91ecb7d310b7d8fdf73b058",
+  "version": "1.4.5",
+  "bundle": "app-1.4.5.bundle",
+  "sha256": "98bcb9db7cbc2b71d326480174d89dd540bb67032cc02b86b1d48ebb16b9f0ba",
   "minBoot": 1,
-  "notes": "Overlay scrollbar: page reaches the window edge",
+  "notes": "Read-along full window with blurred cover background (button in the panel, F10, Esc to exit)",
   "date": "2026-12-13",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }

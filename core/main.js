@@ -65,6 +65,20 @@ html::-webkit-scrollbar{display:none !important;width:0 !important}
 #nd-sb.show,#nd-sb:hover,#nd-sb.drag{opacity:1;transition-duration:.1s}
 #nd-sb i{position:absolute;top:0;right:3px;width:6px;border-radius:6px;background:rgba(255,255,255,.38);transition:width .15s,background-color .15s}
 #nd-sb:hover i,#nd-sb.drag i{width:9px;background:rgba(255,255,255,.55)}
+/* read-along full window: the side panel fills the window over a blurred cover of the book */
+#nd-ra-btn{position:absolute;right:16px;bottom:16px;z-index:30;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(20,20,20,.72);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0;backdrop-filter:blur(12px);-webkit-app-region:no-drag;transition:background-color .15s,transform .15s}
+#nd-ra-btn:hover{background:rgba(60,60,60,.85);transform:scale(1.05)}
+#nd-ra-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media (min-width:1024px){
+  .nd-ra-full .nk-np{left:0 !important;right:0 !important;width:auto !important;top:var(--topbar-size,60px) !important;z-index:90 !important;background:rgba(0,0,0,.32) !important;border:0 !important;border-radius:0 !important;isolation:isolate;overflow:hidden !important;animation:none !important}
+  .nd-ra-full .nk-np::before{content:"";position:absolute;inset:-90px;z-index:-2;background:var(--nd-cover,none) center/cover no-repeat;filter:blur(72px) saturate(1.45) brightness(.55);transform:scale(1.12)}
+  .nd-ra-full .nk-np::after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 30%,rgba(0,0,0,.05),rgba(0,0,0,.55))}
+  .nd-ra-full .nk-np [class*="nk-np__"],.nd-ra-full .nk-np .nk-ra,.nd-ra-full .nk-np .nk-plist{background-color:transparent !important}
+  .nd-ra-full .nk-np__tabs{background:rgba(0,0,0,.22) !important;backdrop-filter:blur(18px);justify-content:center}
+  .nd-ra-full .nk-np .nk-ra__lines{max-width:880px;margin-inline:auto !important;padding-inline:40px !important;font-size:calc(24px * var(--cue-scale,1)) !important;line-height:1.5}
+  .nd-ra-full .nk-np .nk-plist,.nd-ra-full .nk-np__hero,.nd-ra-full .nk-np__head{max-width:880px;margin-inline:auto}
+  .nd-ra-full #nd-np-grip{display:none}
+}
 /* the sidebar never scrolls sideways */
 .nk-sidebar{overflow-x:hidden !important}
 /* the Nutty Audiobooks logo/name doesn't navigate in the app */
@@ -88,6 +102,30 @@ const gap=()=>{const o=navigator.windowControlsOverlay;if(o&&o.visible){const r=
 const find=()=>{const tb=document.querySelector('.nk-topbar');if(tb){const r=tb.getBoundingClientRect();if(r.height>=36&&r.top<=2&&r.width>=innerWidth*.4)return tb}
   const s=document.querySelector('button[aria-label="Search books"],button[aria-label*="search" i],input[type=search],input[placeholder*="Search" i]');let el=s;
   while(el&&el!==document.body){const r=el.getBoundingClientRect();if(r.top<=2&&r.height>=36&&r.height<=120&&r.width>=innerWidth*.5)return el;el=el.parentElement}return null};
+// read-along full window
+const RA_EXPAND='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
+const RA_SHRINK='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>';
+const raOn=()=>document.documentElement.classList.contains('nd-ra-full');
+function coverUrl(){const md=navigator.mediaSession&&navigator.mediaSession.metadata;let src='';
+  if(md&&md.artwork&&md.artwork.length){const a=[...md.artwork].filter(x=>x.src).sort((x,y)=>(parseInt(y.sizes)||0)-(parseInt(x.sizes)||0))[0];src=a?a.src:''}
+  if(!src){const im=document.querySelector('.nk-bar__cover img,.nk-np img,.nk-mini__cover img');src=im?(im.currentSrc||im.src||''):''}
+  return src}
+function syncCover(){const src=coverUrl();const r=document.documentElement;const v=src?'url("'+src.split('"').join('%22').split(String.fromCharCode(92)).join('')+'")':'none';if(r.style.getPropertyValue('--nd-cover')!==v)r.style.setProperty('--nd-cover',v)}
+function setRaFull(on){const r=document.documentElement;
+  if(on){if(!document.querySelector('.nk-np'))return;syncCover();r.classList.add('nd-ra-full');
+    const tab=[...document.querySelectorAll('.nk-np button,.nk-np [role=tab]')].find(b=>(b.textContent||'').trim().toLowerCase()==='read-along');
+    if(tab&&tab.getAttribute('aria-selected')!=='true'&&!tab.matches('[data-active],[aria-pressed=true]'))tab.click()}
+  else r.classList.remove('nd-ra-full');
+  const b=document.getElementById('nd-ra-btn');if(b){b.innerHTML=raOn()?RA_SHRINK:RA_EXPAND;b.title=raOn()?'Exit full window (Esc)':'Read-along full window';b.setAttribute('aria-label',b.title)}}
+W.__nd.toggleRaFull=()=>{if(!document.querySelector('.nk-np')){const ub=document.querySelector('.nk-bar button[aria-label*="Read-along" i],.nk-bar button[aria-label="Up next"]');if(ub)ub.click();setTimeout(()=>setRaFull(true),400);return}setRaFull(!raOn())};
+function ensureRa(){const np=document.querySelector('.nk-np');
+  if(!np){if(raOn())setRaFull(false);return}
+  if(raOn())syncCover();
+  if(np.querySelector('#nd-ra-btn'))return;
+  const b=document.createElement('button');b.id='nd-ra-btn';b.type='button';np.appendChild(b);
+  b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();setRaFull(!raOn())});
+  setRaFull(raOn());
+  if(!W.__nd.raKeys){W.__nd.raKeys=1;addEventListener('keydown',e=>{if(e.key==='Escape'&&raOn()){e.preventDefault();e.stopPropagation();setRaFull(false)}},true)}}
 // overlay scrollbar for the page (sits on top of the content, fades out when idle)
 function ensureSb(){
   if(W.__nd.sbUpdate){W.__nd.sbUpdate();return}
@@ -147,6 +185,7 @@ function ensureGrip(){
 }
 function apply(){
   try{ensureGrip()}catch(e){}
+  try{ensureRa()}catch(e){}
   try{ensureSb()}catch(e){}
   const sb=document.querySelector('.nk-sidebar');if(sb&&sb.scrollLeft)sb.scrollLeft=0;
   const bar=find(),old=document.querySelector('[data-nd-bar]');
@@ -486,6 +525,7 @@ function appMenu() {
       { type: 'separator' },
       { label: 'Used by the "Translucent (Windows 11)" theme', enabled: false },
     ] },
+    { label: 'Read-along full window', accelerator: 'F10', click: () => run('window.__nd&&window.__nd.toggleRaFull()') },
     { label: 'Side panel width', submenu: [
       { label: 'Normal', click: () => run('window.__nd&&window.__nd.setNpFrac(0)') },
       { label: 'Wide', click: () => run('window.__nd&&window.__nd.setNpFrac(0.45)') },
@@ -653,6 +693,7 @@ function createWindow() {
     if (i.alt && k === 'Home') return act(() => win.loadURL(START));
     if (k === 'F5' || (ctrl && k.toLowerCase() === 'r')) return act(() => wc.reload());
     if (k === 'F11') return act(() => win.setFullScreen(!win.isFullScreen()));
+    if (k === 'F10') return act(() => run('window.__nd&&window.__nd.toggleRaFull()'));
     if (ctrl && (k === '=' || k === '+')) return act(() => { state.zoom = Math.min(4, wc.getZoomLevel() + 0.5); wc.setZoomLevel(state.zoom); saveState(); });
     if (ctrl && k === '-') return act(() => { state.zoom = Math.max(-3, wc.getZoomLevel() - 0.5); wc.setZoomLevel(state.zoom); saveState(); });
     if (ctrl && k === '0') return act(() => { state.zoom = 0; wc.setZoomLevel(0); saveState(); });
