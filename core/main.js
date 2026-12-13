@@ -78,8 +78,29 @@ html::-webkit-scrollbar{display:none !important;width:0 !important}
   .nd-ra-full .nk-np .nk-ra__lines{max-width:880px;margin-inline:auto !important;padding-inline:40px !important;font-size:calc(24px * var(--cue-scale,1)) !important;line-height:1.5}
   .nd-ra-full .nk-np .nk-plist,.nd-ra-full .nk-np__hero,.nd-ra-full .nk-np__head{max-width:880px;margin-inline:auto}
   .nd-ra-full #nd-np-grip{display:none}
+  .nd-ra-full.nd-has-side .nk-np{padding-right:var(--nd-side-w,360px) !important}
+  .nd-ra-full.nd-has-side #nd-ra-btn{right:calc(var(--nd-side-w,360px) + 16px)}
+  .nd-ra-full .nd-hide{display:none !important}
+  .nd-ra-full .nk-np,.nd-ra-full .nk-np *{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}
+  .nd-ra-full.nd-has-side #nd-side{display:flex}
   .nd-ra-full .nk-sidebar{z-index:95 !important}
 }
+/* full-window read-along: Up next / Chapters column on the right */
+#nd-side{display:none;flex-direction:column;position:absolute;top:0;right:0;bottom:0;width:var(--nd-side-w,360px);z-index:25;border-left:1px solid rgba(255,255,255,.08);background:rgba(0,0,0,.24);backdrop-filter:blur(18px);color:#e4e4e7;font:14px/1.4 interExt,inter,"Segoe UI",system-ui,sans-serif}
+#nd-side .tabs{display:flex;gap:8px;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
+#nd-side .tabs button{height:34px;padding:0 15px;border-radius:17px;border:0;background:rgba(255,255,255,.06);color:#d4d4d8;font:600 14px interExt,inter,"Segoe UI",sans-serif;cursor:pointer}
+#nd-side .tabs button:hover{background:rgba(255,255,255,.12)}
+#nd-side .tabs button.on{background:#fff;color:#000}
+#nd-side .list{flex:1;overflow:auto;padding:8px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}
+#nd-side .row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;padding:10px 10px;border-radius:8px;border:0;background:none;color:#d4d4d8;cursor:pointer;font:14px/1.35 interExt,inter,"Segoe UI",sans-serif}
+#nd-side .row:hover{background:rgba(255,255,255,.08)}
+#nd-side .row.cur{background:rgba(255,255,255,.15);color:#fff;font-weight:600}
+#nd-side .row .n{color:#8b8b93;font-size:12px;text-align:center;font-variant-numeric:tabular-nums}
+#nd-side .row.cur .n{color:#fff}
+#nd-side .row small{color:#9a9aa3;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#nd-side .row .tt{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#nd-side .row.locked{opacity:.55}
+#nd-side .empty{padding:28px 16px;color:#9a9aa3;text-align:center}
 /* the sidebar never scrolls sideways */
 .nk-sidebar{overflow-x:hidden !important}
 /* the Nutty Audiobooks logo/name doesn't navigate in the app */
@@ -116,12 +137,60 @@ function setRaFull(on){const r=document.documentElement;
   if(on){if(!document.querySelector('.nk-np'))return;syncCover();r.classList.add('nd-ra-full');
     const tab=[...document.querySelectorAll('.nk-np button,.nk-np [role=tab]')].find(b=>(b.textContent||'').trim().toLowerCase()==='read-along');
     if(tab&&tab.getAttribute('aria-selected')!=='true'&&!tab.matches('[data-active],[aria-pressed=true]'))tab.click()}
-  else r.classList.remove('nd-ra-full');
+  else r.classList.remove('nd-ra-full','nd-has-side');
+  W.__nd.sideKey='';try{renderSide()}catch(e){}
   const b=document.getElementById('nd-ra-btn');if(b){b.innerHTML=raOn()?RA_SHRINK:RA_EXPAND;b.title=raOn()?'Exit full window (Esc)':'Read-along full window';b.setAttribute('aria-label',b.title)}}
 W.__nd.toggleRaFull=()=>{if(!document.querySelector('.nk-np')){const ub=document.querySelector('.nk-bar button[aria-label*="Read-along" i],.nk-bar button[aria-label="Up next"]');if(ub)ub.click();setTimeout(()=>setRaFull(true),400);return}setRaFull(!raOn())};
+// read Nutty's own player data (parts list, chapter markers) from its components
+function ndCtx(){const np=document.querySelector('.nk-np');if(!np)return null;
+  const k=Object.keys(np).find(x=>x.indexOf('__reactFiber$')===0);if(!k)return null;
+  const out={};let f=np[k];
+  const take=o=>{if(!o||typeof o!=='object')return;
+    if(!out.engine&&o.engine&&typeof o.engine.seekTo==='function')out.engine=o.engine;
+    if(!out.engine&&Array.isArray(o.chapterMarks)&&typeof o.seekTo==='function')out.engine=o;
+    if(!out.parts&&Array.isArray(o.chapters)&&typeof o.onPlayPart==='function'){out.parts=o.chapters;out.playPart=o.onPlayPart}
+    if(!out.track&&o.track&&o.track.chapterId)out.track=o.track};
+  for(let i=0;f&&i<250&&!(out.engine&&out.parts&&out.track);i++,f=f.return){const p=f.memoizedProps;if(p){take(p);take(p.value)}}
+  return out.engine||out.parts?out:null}
+const fmtT=t=>{t=Math.max(0,Math.floor(t||0));const h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=String(t%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+x:m+':'+x};
+const fmtMin=m=>{m=Math.round(m||0);return m>=60?Math.floor(m/60)+'h '+(m%60)+'m':m+'m'};
+function sideRow(n,title,meta,cur,locked,onClick){const b=document.createElement('button');b.type='button';b.className='row'+(cur?' cur':'')+(locked?' locked':'');
+  const a=document.createElement('span');a.className='n';a.textContent=n;const t=document.createElement('span');t.className='tt';t.textContent=title;
+  const m=document.createElement('small');m.textContent=meta;b.append(a,t,m);b.addEventListener('click',onClick);return b}
+function renderSide(){const np=document.querySelector('.nk-np');const r=document.documentElement;
+  if(!np||!raOn()){r.classList.remove('nd-has-side');return}
+  const ctx=ndCtx();if(!ctx){r.classList.remove('nd-has-side');return}
+  r.classList.add('nd-has-side');
+  let side=np.querySelector('#nd-side');
+  if(!side){side=document.createElement('div');side.id='nd-side';
+    const tabs=document.createElement('div');tabs.className='tabs';
+    for(const [id,label] of [['queue','Up next'],['chapters','Chapters']]){const b=document.createElement('button');b.type='button';b.dataset.t=id;b.textContent=label;
+      b.addEventListener('click',()=>{W.__nd.sideTab=id;W.__nd.sideKey='';renderSide()});tabs.appendChild(b)}
+    const list=document.createElement('div');list.className='list';side.append(tabs,list);np.appendChild(side)}
+  const marks=(ctx.engine&&Array.isArray(ctx.engine.chapterMarks))?ctx.engine.chapterMarks:[];
+  if(!W.__nd.sideTab)W.__nd.sideTab=marks.length>1?'chapters':'queue';
+  const tab=W.__nd.sideTab;for(const b of side.querySelectorAll('.tabs button'))b.classList.toggle('on',b.dataset.t===tab);
+  const a=document.querySelector('audio');const now=a?a.currentTime:0;
+  const parts=ctx.parts||[];const curPart=ctx.track?ctx.track.chapterId:null;
+  let curMark=-1;for(let i=0;i<marks.length;i++){if(marks[i].t<=now+0.5)curMark=i;else break}
+  const key=tab+'|'+curPart+'|'+parts.length+'|'+marks.length+'|'+(tab==='chapters'?curMark:'');
+  if(W.__nd.sideKey===key)return;W.__nd.sideKey=key;
+  const list=side.querySelector('.list');list.textContent='';
+  if(tab==='chapters'){
+    if(marks.length<1){const e=document.createElement('div');e.className='empty';e.textContent='No chapter markers for this part.';list.appendChild(e)}
+    marks.forEach((mk,i)=>list.appendChild(sideRow(i+1,mk.title||('Chapter '+(i+1)),fmtT(mk.t),i===curMark,false,()=>{try{ctx.engine.seekTo(mk.t)}catch(e){}W.__nd.sideKey='';setTimeout(renderSide,150)})));
+  }else{
+    if(!parts.length){const e=document.createElement('div');e.className='empty';e.textContent='Nothing up next.';list.appendChild(e)}
+    parts.forEach((p,i)=>list.appendChild(sideRow(i+1,p.title||('Part '+(i+1)),p.locked?'Locked':(p.duration_minutes?fmtMin(p.duration_minutes):''),p.id===curPart,!!p.locked,()=>{try{ctx.playPart(p)}catch(e){}W.__nd.sideKey='';setTimeout(renderSide,400)})));
+  }
+  const cur=list.querySelector('.row.cur');if(cur)cur.scrollIntoView({block:'center'});
+}
+W.__nd.renderSide=renderSide;
 function ensureRa(){const np=document.querySelector('.nk-np');
   if(!np){if(raOn())setRaFull(false);return}
   if(raOn())syncCover();
+  for(const b of np.querySelectorAll('button,[role=tab]')){if(b.closest('#nd-side'))continue;const t=(b.textContent||'').trim().toLowerCase();if(t==='up next'||t==='chapters')b.classList.add('nd-hide')}
+  try{renderSide()}catch(e){}
   if(np.querySelector('#nd-ra-btn'))return;
   const b=document.createElement('button');b.id='nd-ra-btn';b.type='button';np.appendChild(b);
   b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();setRaFull(!raOn())});
