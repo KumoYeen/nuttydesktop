@@ -103,7 +103,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private func applySettingsLive() {
         installScripts(on: webView.configuration.userContentController)
         webView.evaluateJavaScript("window.__ndSetCss&&window.__ndSetCss(\(jsString(currentCSS())));" +
-                                   "window.__nd&&window.__nd.setWbw(\(AppSettings.wordByWord ? "true" : "false"));")
+                                   "window.__nd&&window.__nd.setWbw(\(AppSettings.wordByWord ? "true" : "false"));", completionHandler: nil)
     }
 
     // MARK: - Messages from the page (profile dropdown items)
@@ -126,7 +126,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
                 host?.dismiss(animated: true) { self?.checkForUpdates(manual: true) }
             },
             onReadAlong: { [weak self] in
-                host?.dismiss(animated: true) { self?.webView.evaluateJavaScript("window.__nd&&window.__nd.toggleRaFull()") }
+                host?.dismiss(animated: true) { self?.webView.evaluateJavaScript("window.__nd&&window.__nd.toggleRaFull()", completionHandler: nil) }
             },
             onDone: { host?.dismiss(animated: true) })
         let vc = UIHostingController(rootView: settings)
@@ -146,7 +146,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             case .updated(let v):
                 features = Updater.shared.load()
                 installScripts(on: webView.configuration.userContentController)
-                webView.evaluateJavaScript("window.__ndSetCss&&window.__ndSetCss(\(jsString(currentCSS())));")
+                webView.evaluateJavaScript("window.__ndSetCss&&window.__ndSetCss(\(jsString(currentCSS())));", completionHandler: nil)
                 let alert = UIAlertController(title: "Update \(v) ready",
                                               message: "Reload now to use it, or it'll apply the next time a page loads.",
                                               preferredStyle: .alert)
