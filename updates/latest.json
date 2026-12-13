@@ -1,9 +1,9 @@
 {
-  "version": "1.4.12",
-  "bundle": "app-1.4.12.bundle",
-  "sha256": "f0b26999ac236848d181973703fca6adfb812be9d50412c403dd85ee8b0529ec",
+  "version": "1.5.0",
+  "bundle": "app-1.5.0.bundle",
+  "sha256": "6db2c6d75cf967aaa8c4848c109f51f0782d03b976d176d744033627c1b4094a",
   "minBoot": 1,
-  "notes": "Pressing play jumps the read-along back to the narrator",
+  "notes": "macOS support (traffic lights, menus, Dock, hide on close, vibrancy)",
   "date": "2026-12-13",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }

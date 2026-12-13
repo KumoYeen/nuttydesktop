@@ -6,6 +6,7 @@ const path = require('path');
 const fs = require('fs');
 
 const SITE = process.env.NUTTY_URL || 'https://nutty-audiobooks.app';
+const IS_MAC = process.platform === 'darwin';
 const START = SITE + '/home';
 const SITE_HOST = new URL(SITE).hostname;
 
@@ -118,6 +119,10 @@ html::-webkit-scrollbar{display:none !important;width:0 !important}
 #nd-acct .nd-acct-item{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:36px;padding:8px 12px;border-radius:6px;text-align:left;background:none;border:0;color:inherit;font:inherit;font-size:14px;cursor:pointer}
 #nd-acct .nd-acct-item:hover,#nd-acct .nd-acct-item:focus-visible{background:var(--hover-fill,#ffffff0f);outline:none}
 #nd-acct .nd-acct-item small{color:var(--ink-3,#808080);font-size:11px}
+/* macOS: room for the red/yellow/green buttons above the sidebar, and that strip drags the window */
+.nd-mac .nk-sidebar{padding-top:50px !important}
+.nd-mac .nk-sidebar::before{content:"";position:absolute;top:0;left:0;right:0;height:44px;-webkit-app-region:drag;z-index:1}
+.nd-mac #nd-strip{left:80px}
 /* the sidebar never scrolls sideways */
 .nk-sidebar{overflow-x:hidden !important}
 /* the Nutty Audiobooks logo/name doesn't navigate in the app */
@@ -400,7 +405,7 @@ let barH = 0, barColor = '#000000';
 // Window buttons: see-through by default, so Nutty's glass top bar shows behind them.
 // 'Solid' paints them the bar's sampled colour instead (fallback if see-through ever looks wrong).
 const solidButtons = () => state.buttonsStyle === 'solid';
-function applyOverlay() { try { win.setTitleBarOverlay({ color: solidButtons() ? barColor : '#00000000', symbolColor: '#e4e4e7', height: barH || 58 }); } catch {} }
+function applyOverlay() { if (IS_MAC) return; try { win.setTitleBarOverlay({ color: solidButtons() ? barColor : '#00000000', symbolColor: '#e4e4e7', height: barH || 58 }); } catch {} }
 function setBarHeight(h) {
   h = Math.max(32, Math.min(90, Math.round(h || 0)));
   if (!win || h === barH) return;
@@ -425,6 +430,7 @@ let barCssKey = null;
 function fitTitleBar() {
   if (!win || win.isDestroyed()) return;
   if (!barCssKey) { barCssKey = 'pending'; win.webContents.insertCSS(BAR_CSS).then((k) => { barCssKey = k; }).catch(() => { barCssKey = null; }); }
+  if (IS_MAC) run("document.documentElement.classList.add('nd-mac')");
   run(BAR_JS).then((r) => { if (r) { setBarHeight(r.h - 1); matchBarColor(r.sx); } run(`window.__nd&&window.__nd.setWbw(${state.wbw !== false});if(window.__nd)window.__nd.appVersion=${JSON.stringify(BOOT ? BOOT.version : require('./package.json').version)}`); });
 }
 
@@ -584,8 +590,10 @@ function combinedCss() {
 }
 // Windows 11 acrylic / mica backdrop behind the page, used by the Translucent theme
 function applyBackdrop() {
-  if (!win || win.isDestroyed() || process.platform !== 'win32' || typeof win.setBackgroundMaterial !== 'function') return;
+  if (!win || win.isDestroyed()) return;
   const on = allStyles().some((st) => st.enabled && BUILTIN_STYLES.find((b) => b.id === st.id && b.material));
+  if (IS_MAC) { try { win.setVibrancy(on ? 'under-window' : null); win.setBackgroundColor(on ? '#00000000' : '#000000'); } catch {} return; }
+  if (process.platform !== 'win32' || typeof win.setBackgroundMaterial !== 'function') return;
   try {
     win.setBackgroundMaterial(on ? (state.backdrop === 'mica' ? 'mica' : 'acrylic') : 'none');
     win.setBackgroundColor(on ? '#00000000' : '#000000');
@@ -770,6 +778,7 @@ if (BOOT) {
 
 // ---------- tray ----------
 function buildTray() {
+  try { buildDockMenu(); } catch {}
   if (!tray) return;
   tray.setToolTip(playing ? 'Nutty Audiobooks (playing)' : 'Nutty Audiobooks');
   tray.setContextMenu(Menu.buildFromTemplate([
@@ -799,8 +808,10 @@ function createWindow() {
     icon: ICON,
     show: false,
     autoHideMenuBar: true,
-    titleBarStyle: 'hidden',
-    titleBarOverlay: { color: state.buttonsStyle === 'solid' ? '#000000' : '#00000000', symbolColor: '#e4e4e7', height: 58 },
+    ...(IS_MAC
+      // macOS: the traffic-light buttons sit at the top-left over the sidebar
+      ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 20 }, titleBarOverlay: true }
+      : { titleBarStyle: 'hidden', titleBarOverlay: { color: state.buttonsStyle === 'solid' ? '#000000' : '#00000000', symbolColor: '#e4e4e7', height: 58 } }),
     webPreferences: {
       partition: 'persist:nutty',      // keeps you signed in between launches
       preload: path.join(__dirname, 'page-preload.js'),
@@ -811,7 +822,7 @@ function createWindow() {
       spellcheck: false,
     },
   });
-  win.setMenu(null);
+  if (!IS_MAC) win.setMenu(null);
   if (state.maximized) win.maximize();
   applyBackdrop();
   win.once('ready-to-show', () => { win.show(); try { global.__ndBoot && global.__ndBoot.markGood(); } catch {} });
@@ -883,6 +894,7 @@ function createWindow() {
   // closing: keep playing in the tray if something is playing (like Spotify), otherwise quit
   win.on('close', async (e) => {
     if (quitting) return;
+    if (IS_MAC) { e.preventDefault(); if (win.isFullScreen()) { win.once('leave-full-screen', () => win.hide()); win.setFullScreen(false); } else win.hide(); return; }
     if (state.closeToTray && playing) { e.preventDefault(); win.hide(); return; }
   });
   win.on('closed', () => { win = null; if (!quitting) app.quit(); });
@@ -901,13 +913,66 @@ app.whenReady().then(() => {
   ses.setPermissionRequestHandler((_wc, perm, cb) => cb(['fullscreen', 'clipboard-sanitized-write', 'notifications', 'media', 'mediaKeySystem'].includes(perm)));
 
   try {
-    tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'assets', 'tray.png')).resize({ width: 16, height: 16 }));
+    tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'assets', 'tray.png')).resize({ width: IS_MAC ? 18 : 16, height: IS_MAC ? 18 : 16 }));
     tray.on('click', showWindow);
     buildTray();
   } catch {}
 
   createWindow();
 });
+
+// ---------- macOS menu bar and Dock ----------
+function buildMacMenus() {
+  if (!IS_MAC) return;
+  const wc = () => win && win.webContents;
+  const zoom = (d) => { const c = wc(); if (!c) return; state.zoom = d === 0 ? 0 : Math.max(-3, Math.min(4, c.getZoomLevel() + d)); c.setZoomLevel(state.zoom); saveState(); };
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { label: app.name, submenu: [
+      { role: 'about' },
+      { label: 'Check for Updates…', click: () => checkUpdates(true) },
+      { type: 'separator' },
+      { label: 'Settings…', accelerator: 'Cmd+,', click: (_m, w) => appMenu().popup(w ? { window: w } : undefined) },
+      { label: 'Themes…', accelerator: 'Cmd+Shift+T', click: openThemes },
+      { label: 'Discord Status…', click: openDiscordSettings },
+      { type: 'separator' }, { role: 'services' }, { type: 'separator' },
+      { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' },
+      { label: 'Quit Nutty Audiobooks', accelerator: 'Cmd+Q', click: () => { quitting = true; app.quit(); } },
+    ] },
+    { role: 'editMenu' },
+    { label: 'View', submenu: [
+      { label: 'Home', accelerator: 'Cmd+Shift+H', click: () => win && win.loadURL(START) },
+      { label: 'Back', accelerator: 'Cmd+[', click: () => { const c = wc(); if (c && c.navigationHistory.canGoBack()) c.navigationHistory.goBack(); } },
+      { label: 'Forward', accelerator: 'Cmd+]', click: () => { const c = wc(); if (c && c.navigationHistory.canGoForward()) c.navigationHistory.goForward(); } },
+      { label: 'Reload', accelerator: 'Cmd+R', click: () => wc() && wc().reload() },
+      { type: 'separator' },
+      { label: 'Read-along Full Window', accelerator: 'Cmd+Shift+F', click: () => run('window.__nd&&window.__nd.toggleRaFull()') },
+      { type: 'separator' },
+      { label: 'Zoom In', accelerator: 'Cmd+=', click: () => zoom(0.5) },
+      { label: 'Zoom Out', accelerator: 'Cmd+-', click: () => zoom(-0.5) },
+      { label: 'Actual Size', accelerator: 'Cmd+0', click: () => zoom(0) },
+      { type: 'separator' },
+      { role: 'togglefullscreen' },
+    ] },
+    { label: 'Playback', submenu: [
+      { label: 'Play / Pause', click: () => run(mediaJS.toggle).then(pollStatus) },
+      { label: 'Back 10 Seconds', click: () => run(mediaJS.back) },
+      { label: 'Forward 10 Seconds', click: () => run(mediaJS.fwd) },
+    ] },
+    { role: 'windowMenu' },
+  ]));
+}
+function buildDockMenu() {
+  if (!IS_MAC || !app.dock) return;
+  app.dock.setMenu(Menu.buildFromTemplate([
+    { label: playing ? 'Pause' : 'Play', click: () => run(mediaJS.toggle).then(pollStatus) },
+    { label: 'Back 10 seconds', click: () => run(mediaJS.back) },
+    { label: 'Forward 10 seconds', click: () => run(mediaJS.fwd) },
+  ]));
+}
+if (IS_MAC) {
+  app.whenReady().then(() => { buildMacMenus(); buildDockMenu(); });
+  app.on('activate', () => showWindow());
+}
 
 global.__ndTest = { openThemes: () => openThemes(), openDiscordSettings: () => openDiscordSettings() };
 app.on('before-quit', () => { quitting = true; try { presence.stop(); } catch {} });
