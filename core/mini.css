@@ -5,7 +5,7 @@ button,#track{-webkit-app-region:no-drag}
 #bg{position:fixed;inset:-40px;background:#1a1a1a center/cover no-repeat;filter:blur(36px) saturate(1.5);opacity:.6;transition:background-image .4s}
 #shade{position:fixed;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25),rgba(0,0,0,.72))}
 #winbtns{position:fixed;top:8px;right:8px;z-index:5;display:flex;gap:4px;opacity:0;transition:opacity .15s}
-body:hover #winbtns,#winbtns:focus-within{opacity:1}
+body:hover #winbtns,body.hover #winbtns,#winbtns:focus-within{opacity:1}
 #winbtns button{width:26px;height:26px;border:0;border-radius:50%;background:rgba(0,0,0,.45);color:rgba(255,255,255,.85);display:grid;place-items:center;cursor:pointer;padding:0}
 #winbtns button:hover{background:rgba(255,255,255,.18);color:#fff}
 #pin.on{background:rgba(255,255,255,.9);color:#000}

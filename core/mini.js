@@ -96,6 +96,7 @@ function frame() {
 requestAnimationFrame(frame);
 window.mini.onState((x) => { s = x; recv = performance.now(); render(); });
 const act = (a, v) => window.mini.act(a, v);
+window.mini.onHover((on) => document.body.classList.toggle('hover', on));
 $('play').onclick = () => { act('toggle'); if (s) { s.playing = !s.playing; s.t = now(); recv = performance.now(); render(); } };
 $('back').onclick = () => act('back');
 $('fwd').onclick = () => act('fwd');

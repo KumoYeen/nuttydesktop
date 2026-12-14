@@ -440,7 +440,7 @@ if (BOOT) {
 // ---------- miniplayer (like Spotify's) ----------
 // A small always-on-top window. It reads what's playing from the main window a few times a second
 // and sends its button presses back; the site itself keeps doing all the playing.
-let miniWin = null, miniTimer = null;
+let miniWin = null, miniTimer = null, miniHoverTimer = null, miniHover = null;
 const NOWSTATE_JS = `(()=>{try{return window.__nd&&window.__nd.nowState?window.__nd.nowState():{has:false}}catch(e){return {has:false}}})()`;
 async function pushMini() {
   if (!miniWin || miniWin.isDestroyed()) return;
@@ -467,8 +467,17 @@ function openMini() {
   miniWin.once('ready-to-show', () => { miniWin.show(); pushMini(); });
   const save = () => { if (!miniWin || miniWin.isDestroyed()) return; state.mini = { ...(state.mini || {}), ...miniWin.getBounds() }; saveState(); };
   miniWin.on('moved', save); miniWin.on('resized', save);
-  miniWin.on('closed', () => { miniWin = null; clearInterval(miniTimer); miniTimer = null; buildTray(); });
+  miniWin.on('closed', () => { miniWin = null; clearInterval(miniTimer); miniTimer = null; clearInterval(miniHoverTimer); miniHoverTimer = null; buildTray(); });
   clearInterval(miniTimer); miniTimer = setInterval(pushMini, 400);
+  // The miniplayer's background is a drag area, and the OS doesn't send mouse-over events there,
+  // so the window buttons can't rely on CSS :hover. Watch the cursor from here instead.
+  miniHover = null; clearInterval(miniHoverTimer);
+  miniHoverTimer = setInterval(() => {
+    if (!miniWin || miniWin.isDestroyed() || !miniWin.isVisible()) return;
+    const p = screen.getCursorScreenPoint(), b = miniWin.getBounds();
+    const over = p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height;
+    if (over !== miniHover) { miniHover = over; miniWin.webContents.send('mini:hover', over); }
+  }, 100);
   buildTray();
 }
 function toggleMini() { if (miniWin && !miniWin.isDestroyed()) miniWin.close(); else openMini(); }

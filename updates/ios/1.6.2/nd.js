@@ -419,7 +419,10 @@ function ensureExtras(){const np=document.querySelector('.nk-np');
 // what the desktop miniplayer shows
 W.__nd.nowState=()=>{const n=nowInfo();if(!n)return {has:false};
   const ln=document.querySelector('.nk-ra__line[data-active]');let nx=ln&&ln.nextElementSibling;while(nx&&!(nx.classList&&nx.classList.contains('nk-ra__line')))nx=nx.nextElementSibling;
-  return {has:true,book:n.book,part:n.part,chapter:n.chapter,t:n.t,d:n.d,cs:n.cs,ce:n.ce,hasMarks:n.hasMarks,playing:n.playing,rate:n.rate,art:(()=>{try{return n.art&&n.art.length<2000?new URL(n.art,location.href).href:''}catch(e){return ''}})(),
+  let cueS=0,cueE=0;
+  if(ln){try{const tx=ln.textContent||'',cues=getCues();if(cues){let c=null;for(const q of cues){if(q.text===tx&&n.t>=q.start-0.3&&n.t<=(q.end||q.start)+0.6){c=q;break}}
+    if(!c)c=cues.find(q=>q.text===tx)||null;if(c&&c.end>c.start){cueS=c.start;cueE=c.end}}}catch(e){}}
+  return {wbw:wbwOn,cueS:cueS,cueE:cueE,has:true,book:n.book,part:n.part,chapter:n.chapter,t:n.t,d:n.d,cs:n.cs,ce:n.ce,hasMarks:n.hasMarks,playing:n.playing,rate:n.rate,art:(()=>{try{return n.art&&n.art.length<2000?new URL(n.art,location.href).href:''}catch(e){return ''}})(),
     line:ln?(ln.textContent||'').trim():'',next:nx?(nx.textContent||'').trim():'',sleep:W.__nd.sleep.state()}};
 W.__nd.openStats=openStats;W.__nd.openShortcuts=openShortcuts;
 // app settings live in the profile-picture dropdown

@@ -1,9 +1,9 @@
 {
-  "version": "1.6.1",
-  "bundle": "app-1.6.1.bundle",
-  "sha256": "b67f674117fe9ce29349b25a1c79b5a1274837515293fc477346dc5a70270f7c",
+  "version": "1.6.2",
+  "bundle": "app-1.6.2.bundle",
+  "sha256": "3e3b51b5e7fce39d0861a032cb92c5eeb35db820891b6677a9c9957e0220e3ab",
   "minBoot": 1,
-  "notes": "Miniplayer shows the whole sentence (text shrinks to fit) with the word-by-word highlight.",
-  "date": "2026-12-13",
+  "notes": "Miniplayer: the pin / open / close buttons now appear whenever the mouse is anywhere over the miniplayer.",
+  "date": "2026-12-14",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }
