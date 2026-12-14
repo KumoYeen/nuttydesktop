@@ -297,7 +297,10 @@ if(!W.__nd.sleep){const S={mode:'',end:0,src:'',cs:0,ce:0,vol:null,fadeA:null};c
   const restore=()=>{if(S.fadeA&&S.vol!=null){try{S.fadeA.volume=S.vol}catch(e){}}S.fadeA=null;S.vol=null};
   const fade=(a,rem)=>{if(ND_IOS||!a)return;if(rem>FADE){if(S.fadeA)restore();return}
     if(!S.fadeA){S.fadeA=a;S.vol=a.volume}try{a.volume=Math.max(0,Math.min(1,S.vol*rem/FADE))}catch(e){}};
-  const stop=msg=>{const a=ndAudio();if(a&&!a.paused)a.pause();setTimeout(restore,400);S.mode='';S.end=0;if(msg)ndToast(msg);paint()};
+  const sleepNote=()=>{try{const n=nowInfo();if(!n||!W.__nd.notes)return;const tEl=document.querySelector('.nk-bar__title');const href=tEl&&tEl.getAttribute('href');
+      const clock=new Date().toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+      W.__nd.notes.add({id:'sleep-'+Date.now(),title:'Sleep timer paused '+(n.book||n.part||'your book'),text:(n.chapter?n.chapter+' · ':'')+'stopped at '+fmtT(n.t)+' ('+clock+')',act:href&&href.charAt(0)==='/'?'url:'+href:''})}catch(e){}};
+  const stop=msg=>{if(msg)sleepNote();const a=ndAudio();if(a&&!a.paused)a.pause();setTimeout(restore,400);S.mode='';S.end=0;if(msg)ndToast(msg);paint()};
   const left=()=>{if(S.mode==='min')return Math.max(0,(S.end-Date.now())/1000);
     if(S.mode==='chapter'){const n=nowInfo();return n?Math.max(0,(S.ce-n.t)/(n.rate||1)):0}return 0};
   const label=()=>S.mode==='min'?fmtT(left()):S.mode==='chapter'?'End of chapter':'';
@@ -425,6 +428,67 @@ W.__nd.nowState=()=>{const n=nowInfo();if(!n)return {has:false};
   return {wbw:wbwOn,cueS:cueS,cueE:cueE,has:true,book:n.book,part:n.part,chapter:n.chapter,t:n.t,d:n.d,cs:n.cs,ce:n.ce,hasMarks:n.hasMarks,playing:n.playing,rate:n.rate,art:(()=>{try{return n.art&&n.art.length<2000?new URL(n.art,location.href).href:''}catch(e){return ''}})(),
     line:ln?(ln.textContent||'').trim():'',next:nx?(nx.textContent||'').trim():'',sleep:W.__nd.sleep.state()}};
 W.__nd.openStats=openStats;W.__nd.openShortcuts=openShortcuts;
+// ---------- app notifications inside Nutty's own notifications panel and /notifications page ----------
+// What's new, by version (shown once when the app updates).
+const ND_NOTES={'1.6.4':'App notifications (updates, sleep timer) now show up here, in Nutty’s own notifications, instead of popping up on your desktop.'};
+const vcmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d<0?-1:1}return 0};
+const ago=t=>{const s=Math.max(0,(Date.now()-t)/1000);if(s<60)return 'Just now';if(s<3600)return Math.floor(s/60)+'m ago';if(s<86400)return Math.floor(s/3600)+'h ago';return Math.floor(s/86400)+'d ago'};
+if(!W.__nd.notes){const KEY='nd:notes';
+  const load=()=>{try{const a=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(a)?a.filter(x=>x&&x.id&&x.title):[]}catch(e){return []}};
+  const save=a=>{try{localStorage.setItem(KEY,JSON.stringify(a.slice(0,30)))}catch(e){}};
+  W.__nd.notes={
+    list:load,
+    add(n){if(!n||!n.title)return;const a=load();const id=String(n.id||('n'+Date.now()));const i=a.findIndex(x=>x.id===id);
+      if(i>=0&&n.ver!=null&&a[i].ver===n.ver)return;// already told you about this one
+      if(i>=0)a.splice(i,1);
+      a.unshift({id:id,title:String(n.title).slice(0,160),text:String(n.text||'').slice(0,400),act:String(n.act||''),ver:n.ver==null?null:String(n.ver),t:Date.now(),unread:true});
+      save(a);W.__nd.popList=null;W.__nd.pageList=null;try{renderNotes()}catch(e){}},
+    remove(id){save(load().filter(x=>x.id!==id))},
+    markRead(){const a=load();if(a.some(x=>x.unread)){a.forEach(x=>{x.unread=false});save(a)}}}}
+W.__nd.toast=ndToast;
+function noteAct(n){const a=n.act||'';
+  if(a==='restart'||a==='updates'){if(window.ndApp)window.ndApp.action(a)}
+  else if(a==='stats')openStats();
+  else if(a.indexOf('url:')===0){try{const u=new URL(a.slice(4),location.href);if(u.origin===location.origin)location.assign(u.href)}catch(e){}}}
+function noteRow(n,page){const P=page?'nk-note':'nk-notepop';
+  const li=el('li',(page?'nk-note':'nk-notepop__row')+' nd-app-note');li.setAttribute('data-nd-id',n.id);if(n.unread)li.setAttribute('data-unread','true');
+  const wrap=page?el('div','nk-note__head nk-note__head--tight'):li;
+  wrap.appendChild(el('span',P+'__dot'));const mid=el('div','min-w-0 flex-1');
+  const title=el('span',P+'__title');const link=el(n.act?'button':'span',P+'__link',n.title);
+  if(n.act){link.type='button';link.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();noteAct(n)})}
+  title.appendChild(link);mid.appendChild(title);
+  if(n.text){const p=el('p',P+'__text',n.text);if(!page)p.setAttribute('data-clamp','true');mid.appendChild(p)}
+  mid.appendChild(el('span',P+'__time',(ND_IOS?'Nutty app':'Desktop app')+' · '+ago(n.t)));
+  wrap.appendChild(mid);if(page)li.appendChild(wrap);return li}
+function syncRows(ul,list,page){const have=[...ul.children].filter(x=>x.classList.contains('nd-app-note'));
+  const key=list.map(n=>n.id+':'+n.t+':'+(n.unread?1:0)).join('|')+'|'+Math.floor(Date.now()/60000);
+  if(ul.getAttribute('data-nd-key')===key&&have.length===list.length&&(!have.length||ul.firstElementChild===have[0]))return;
+  have.forEach(x=>x.remove());const frag=document.createDocumentFragment();list.forEach(n=>frag.appendChild(noteRow(n,page)));
+  ul.insertBefore(frag,ul.firstChild);ul.setAttribute('data-nd-key',key)}
+function bellBadge(count){const bell=[...document.querySelectorAll('button[aria-label="Notifications"],a[aria-label="Notifications"]')].find(b=>b.getClientRects().length);
+  let b=document.getElementById('nd-bell-badge');
+  if(!bell||!count){if(b)b.remove();return}
+  const host=bell.parentElement;if(!b||b.parentElement!==host){if(b)b.remove();b=el('span');b.id='nd-bell-badge';b.setAttribute('aria-hidden','true');host.appendChild(b)}
+  if(getComputedStyle(host).position==='static')host.style.position='relative';
+  const t=count>9?'9+':String(count);if(b.textContent!==t)b.textContent=t;
+  // Nutty's own unread counter sits here too: move ours under it
+  const other=[...host.children].some(x=>x!==bell&&x!==b&&/^[0-9]+[+]?$/.test((x.textContent||'').trim()));b.classList.toggle('nd-alt',other)}
+function renderNotes(){if(!W.__nd.notes)return;const N=W.__nd.notes;
+  const pop=document.querySelector('.nk-notepop');
+  if(pop){if(!W.__nd.popList){W.__nd.popList=N.list();N.markRead()}// keep the unread dots while it's open
+    const list=W.__nd.popList;let ul=pop.querySelector('.nk-notepop__list');const body=pop.querySelector('.nk-notepop__body');
+    if(!ul&&body&&list.length){ul=el('ul','nk-notepop__list nd-app-list');ul.setAttribute('role','list');body.insertBefore(ul,body.firstChild)}
+    if(ul)syncRows(ul,list,false)}
+  else W.__nd.popList=null;
+  const pg=location.pathname.indexOf('/notifications')===0&&document.querySelector('.nk-notes');
+  if(pg){if(!W.__nd.pageList){W.__nd.pageList=N.list();N.markRead()}syncRows(pg,W.__nd.pageList,true)}
+  else W.__nd.pageList=null;
+  bellBadge(N.list().filter(n=>n.unread).length)}
+function checkVersionNote(){const v=(ND_IOS&&window.__ndFeat)||W.__nd.appVersion;if(!v||W.__nd.verChecked===v||!W.__nd.notes)return;W.__nd.verChecked=v;
+  let last='';try{last=localStorage.getItem('nd:lastVer')||''}catch(e){}
+  try{localStorage.setItem('nd:lastVer',v)}catch(e){}
+  for(const n of W.__nd.notes.list())if(n.id==='update-ready'&&n.ver&&vcmp(n.ver,v)<=0)W.__nd.notes.remove(n.id);
+  if((last&&vcmp(v,last)>0)||(!last&&ND_NOTES[v]))W.__nd.notes.add({id:'updated-'+v,ver:v,title:(ND_IOS?'Nutty app':'Desktop app')+' updated to '+v,text:ND_NOTES[v]||'You’re on the latest version.'})}
 // app settings live in the profile-picture dropdown
 function ensureAcct(){const btn=document.querySelector('[aria-label="Account menu"]');
   if(!btn||btn.getAttribute('aria-expanded')!=='true')return;
@@ -517,6 +581,7 @@ function apply(){
   try{ensureRa()}catch(e){}
   try{ensureFindBtn();placeFind()}catch(e){}
   try{ensureExtras()}catch(e){}
+  try{checkVersionNote();renderNotes()}catch(e){}
   if(!ND_IOS){try{ensureSb()}catch(e){}}
   const sb=document.querySelector('.nk-sidebar');if(sb&&sb.scrollLeft)sb.scrollLeft=0;
   const bar=find(),old=document.querySelector('[data-nd-bar]');

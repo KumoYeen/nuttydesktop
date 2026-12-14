@@ -106,7 +106,7 @@ function fitTitleBar() {
   if (!win || win.isDestroyed()) return;
   if (!barCssKey) { barCssKey = 'pending'; win.webContents.insertCSS(BAR_CSS).then((k) => { barCssKey = k; }).catch(() => { barCssKey = null; }); }
   if (IS_MAC) run("document.documentElement.classList.add('nd-mac')");
-  run(BAR_JS).then((r) => { if (r) { setBarHeight(r.h - 1); matchBarColor(r.sx); } run(`window.__nd&&window.__nd.setWbw(${state.wbw !== false});if(window.__nd)window.__nd.appVersion=${JSON.stringify(BOOT ? BOOT.version : require('./package.json').version)}`); });
+  run(BAR_JS).then((r) => { if (r) { setBarHeight(r.h - 1); matchBarColor(r.sx); } run(`window.__nd&&window.__nd.setWbw(${state.wbw !== false});if(window.__nd)window.__nd.appVersion=${JSON.stringify(BOOT ? BOOT.version : require('./package.json').version)};try{window.__nd&&window.__nd.apply&&window.__nd.apply()}catch(e){}`).then(noteUpdateReady); });
 }
 
 // ---------- taskbar thumbnail buttons (like Spotify's) ----------
@@ -414,6 +414,7 @@ ipcMain.on('app-action', (e, name, x, y) => {
   else if (name === 'discord') openDiscordSettings();
   else if (name === 'updates') checkUpdates(true);
   else if (name === 'mini') toggleMini();
+  else if (name === 'restart') { if (pendingUpdate && BOOT) BOOT.restart(); else checkUpdates(true); }
 });
 ipcMain.on('app-menu', (e, x, y) => {
   if (!win || e.sender !== win.webContents || !(isSite(e.sender.getURL()) || e.sender.getURL().startsWith('file:'))) return;
@@ -429,7 +430,9 @@ async function checkUpdates(manual) {
   if (r.state === 'installed' && r.installed && r.installed !== BOOT.version) {
     if (pendingUpdate !== r.installed) {
       pendingUpdate = r.installed;
-      BOOT.notify('Update ready', `Nutty Audiobooks ${r.installed} is ready. Click to restart now, or it'll apply next time you open the app.`, () => BOOT.restart());
+      noteUpdateReady();
+      // only pop up on the desktop when you're not looking at the app
+      if (!win || !win.isVisible() || !win.isFocused()) BOOT.notify('Update ready', `Nutty Audiobooks ${r.installed} is ready. Click to restart now, or it'll apply next time you open the app.`, () => BOOT.restart());
     }
     lastCheckMsg = `Version ${r.installed} is ready`;
   } else if (r.state === 'full-download-needed') {
@@ -438,8 +441,17 @@ async function checkUpdates(manual) {
   } else if (r.state === 'up-to-date') lastCheckMsg = 'You have the latest version';
   else if (r.state === 'not-configured') lastCheckMsg = 'No update source set';
   else if (r.state === 'error') lastCheckMsg = "Couldn't check for updates";
-  if (manual && BOOT && !pendingUpdate) BOOT.notify('Nutty Audiobooks', lastCheckMsg);
+  if (manual && BOOT && !pendingUpdate) {
+    if (win && win.isVisible()) run(`window.__nd&&window.__nd.toast&&window.__nd.toast(${JSON.stringify(lastCheckMsg)})`);
+    else BOOT.notify('Nutty Audiobooks', lastCheckMsg);
+  }
   buildTray();
+}
+// "Update ready" goes into Nutty's own notifications panel (see page/nd.js)
+function noteUpdateReady() {
+  if (!pendingUpdate) return;
+  const n = { id: 'update-ready', ver: pendingUpdate, title: `Update ready: version ${pendingUpdate}`, text: "Click to restart and finish updating, or it'll apply next time you open the app.", act: 'restart' };
+  run(`window.__nd&&window.__nd.notes&&window.__nd.notes.add(${JSON.stringify(n)})`);
 }
 function updateMenuItems() {
   const items = [];
@@ -451,7 +463,6 @@ function updateMenuItems() {
 if (BOOT) {
   app.whenReady().then(() => {
     const st = BOOT.status;
-    if (st.installed && st.installed === BOOT.version) setTimeout(() => BOOT.notify('Nutty Audiobooks updated', `Now on version ${BOOT.version}.`), 4000);
     setTimeout(() => checkUpdates(false), 60 * 1000);
     setInterval(() => checkUpdates(false), 4 * 60 * 60 * 1000);
   });

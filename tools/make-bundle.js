@@ -34,8 +34,10 @@ const iosDir = path.join(iosRoot, version);
 fs.rmSync(iosDir, { recursive: true, force: true });
 fs.mkdirSync(iosDir, { recursive: true });
 const iosEntries = IOS_FILES.map((rel) => {
-  const data = fs.readFileSync(path.join(core, rel));
+  let data = fs.readFileSync(path.join(core, rel));
   const flat = rel.split('/').pop();
+  // the iOS app reports its own (App Store-style) version; tell the page which features version this is
+  if (flat === 'nd.js') data = Buffer.concat([Buffer.from(`window.__ndFeat=${JSON.stringify(version)};\n`), data]);
   fs.writeFileSync(path.join(iosDir, flat), data);
   return { name: flat, path: `ios/${version}/${flat}`, sha256: crypto.createHash('sha256').update(data).digest('hex') };
 });

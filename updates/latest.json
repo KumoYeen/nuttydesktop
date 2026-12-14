@@ -1,9 +1,9 @@
 {
-  "version": "1.6.3",
-  "bundle": "app-1.6.3.bundle",
-  "sha256": "080a80cec900642f9338f7cf22ad413ba8abe314798038dd93cb31362a8f0d13",
+  "version": "1.6.4",
+  "bundle": "app-1.6.4.bundle",
+  "sha256": "991148bdd9ebca690c9de72d526d236c53ff47c1ca9dc9704a5dc4b688309cde",
   "minBoot": 1,
-  "notes": "Windows: app notifications now stay in the notification centre (the app adds a Start-menu entry so Windows recognises it).",
+  "notes": "App notifications (update ready, what's new, sleep timer) now show up in Nutty's own notifications panel and page, with an unread count on the bell.",
   "date": "2026-12-14",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }
