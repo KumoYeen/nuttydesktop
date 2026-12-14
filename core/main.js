@@ -38,7 +38,27 @@ const img = (n) => nativeImage.createFromPath(path.join(__dirname, 'assets', n))
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 else app.on('second-instance', () => showWindow());
 
-app.setAppUserModelId('app.nutty-audiobooks.desktop');
+const AUMID = 'app.nutty-audiobooks.desktop';
+app.setAppUserModelId(AUMID);
+
+// Windows only keeps an app's notifications in the notification centre (and lists the app under
+// Settings > System > Notifications) when a Start-menu shortcut carries the same app ID. The app
+// ships as a plain folder with no installer, so it adds that shortcut itself, and repoints it if the
+// folder has moved.
+function ensureStartMenuShortcut() {
+  if (process.platform !== 'win32' || !app.isPackaged) return;
+  try {
+    const dir = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs');
+    const lnk = path.join(dir, 'Nutty Audiobooks.lnk');
+    const want = { target: process.execPath, cwd: path.dirname(process.execPath), appUserModelId: AUMID, icon: process.execPath, iconIndex: 0, description: 'Nutty Audiobooks' };
+    let cur = null;
+    if (fs.existsSync(lnk)) { try { cur = shell.readShortcutLink(lnk); } catch { cur = null; } }
+    if (cur && cur.target && cur.target.toLowerCase() === want.target.toLowerCase() && cur.appUserModelId === AUMID) return;
+    fs.mkdirSync(dir, { recursive: true });
+    shell.writeShortcutLink(lnk, fs.existsSync(lnk) ? 'replace' : 'create', want);
+  } catch (e) { console.error('start menu shortcut', e); }
+}
+app.whenReady().then(ensureStartMenuShortcut);
 
 function showWindow() { if (!win) return createWindow(); if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 

@@ -1,9 +1,9 @@
 {
-  "version": "1.6.2",
-  "bundle": "app-1.6.2.bundle",
-  "sha256": "3e3b51b5e7fce39d0861a032cb92c5eeb35db820891b6677a9c9957e0220e3ab",
+  "version": "1.6.3",
+  "bundle": "app-1.6.3.bundle",
+  "sha256": "080a80cec900642f9338f7cf22ad413ba8abe314798038dd93cb31362a8f0d13",
   "minBoot": 1,
-  "notes": "Miniplayer: the pin / open / close buttons now appear whenever the mouse is anywhere over the miniplayer.",
+  "notes": "Windows: app notifications now stay in the notification centre (the app adds a Start-menu entry so Windows recognises it).",
   "date": "2026-12-14",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }
