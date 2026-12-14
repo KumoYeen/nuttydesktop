@@ -74,8 +74,16 @@ const run = (js) => (win && !win.isDestroyed() ? win.webContents.executeJavaScri
 // ---------- Spotify-style title bar ----------
 // The Windows title bar is hidden; the site's own top bar becomes the draggable bar and the
 // minimise / maximise / close buttons are drawn into its right end.
-const BAR_CSS = fs.readFileSync(path.join(__dirname, 'page', 'nd.css'), 'utf8');
-const BAR_JS = `window.__ndGapFallback=${process.platform === 'win32' ? 140 : 0};` + fs.readFileSync(path.join(__dirname, 'page', 'nd.js'), 'utf8');
+// LIVE_DIR is where the page code, themes and small windows are read from. It starts as this
+// version's folder and moves to a newer one when an update can be applied without restarting.
+let LIVE_DIR = __dirname;
+let liveVersion = global.__ndBoot ? global.__ndBoot.version : require('./package.json').version;
+let BAR_CSS = '', BAR_JS = '';
+function loadPageCode() {
+  BAR_CSS = fs.readFileSync(path.join(LIVE_DIR, 'page', 'nd.css'), 'utf8');
+  BAR_JS = `window.__ndGapFallback=${process.platform === 'win32' ? 140 : 0};window.__ndCodeVer=${JSON.stringify(liveVersion)};` + fs.readFileSync(path.join(LIVE_DIR, 'page', 'nd.js'), 'utf8');
+}
+loadPageCode();
 let barH = 0, barColor = '#000000';
 // Window buttons: see-through by default, so Nutty's glass top bar shows behind them.
 // 'Solid' paints them the bar's sampled colour instead (fallback if see-through ever looks wrong).
@@ -106,7 +114,7 @@ function fitTitleBar() {
   if (!win || win.isDestroyed()) return;
   if (!barCssKey) { barCssKey = 'pending'; win.webContents.insertCSS(BAR_CSS).then((k) => { barCssKey = k; }).catch(() => { barCssKey = null; }); }
   if (IS_MAC) run("document.documentElement.classList.add('nd-mac')");
-  run(BAR_JS).then((r) => { if (r) { setBarHeight(r.h - 1); matchBarColor(r.sx); } run(`window.__nd&&window.__nd.setWbw(${state.wbw !== false});if(window.__nd)window.__nd.appVersion=${JSON.stringify(BOOT ? BOOT.version : require('./package.json').version)};try{window.__nd&&window.__nd.apply&&window.__nd.apply()}catch(e){}`).then(noteUpdateReady); });
+  run(BAR_JS).then((r) => { if (r) { setBarHeight(r.h - 1); matchBarColor(r.sx); } run(`window.__nd&&window.__nd.setWbw(${state.wbw !== false});if(window.__nd)window.__nd.appVersion=${JSON.stringify(liveVersion)};try{window.__nd&&window.__nd.apply&&window.__nd.apply()}catch(e){}`).then(noteUpdateReady); });
 }
 
 // ---------- taskbar thumbnail buttons (like Spotify's) ----------
@@ -199,7 +207,7 @@ function openDiscordSettings() {
     webPreferences: { preload: path.join(__dirname, 'settings-preload.js'), contextIsolation: true, sandbox: true },
   });
   settingsWin.setMenu(null);
-  settingsWin.loadFile(path.join(__dirname, 'settings.html'));
+  settingsWin.loadFile(path.join(LIVE_DIR, 'settings.html'));
   settingsWin.on('closed', () => { settingsWin = null; });
 }
 ipcMain.handle('discord:get', () => ({ ...dcfg(), status: discordStatus }));
@@ -218,8 +226,8 @@ const BUILTIN_STYLES = [
     let uri = ''; try { uri = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'assets', 'icon-128.png')).toString('base64'); } catch {}
     return uri ? `/* Replaces Nutty's logo with the app's almond icon */\nimg[src$="/almond.png"], img[src*="/almond.png?"], .nk-sidebar__logo {\n  content: url("${uri}");\n  object-fit: contain;\n  border-radius: 22%;\n}\n` : '';
   } },
-  { id: 'builtin:spotify-style', name: 'Spotify-style', file: path.join(__dirname, 'themes', 'spotify-style.css') },
-  { id: 'builtin:translucent', name: 'Translucent (Windows 11)', file: path.join(__dirname, 'themes', 'translucent.css'), material: true },
+  { id: 'builtin:spotify-style', name: 'Spotify-style', get file() { return path.join(LIVE_DIR, 'themes', 'spotify-style.css'); } },
+  { id: 'builtin:translucent', name: 'Translucent (Windows 11)', get file() { return path.join(LIVE_DIR, 'themes', 'translucent.css'); }, material: true },
 ];
 const stylesDir = () => path.join(app.getPath('userData'), 'styles');
 function sState() {
@@ -286,7 +294,7 @@ function openThemes() {
     webPreferences: { preload: path.join(__dirname, 'themes-preload.js'), contextIsolation: true, sandbox: true },
   });
   themesWin.setMenu(null);
-  themesWin.loadFile(path.join(__dirname, 'themes.html'));
+  themesWin.loadFile(path.join(LIVE_DIR, 'themes.html'));
   themesWin.on('closed', () => { themesWin = null; if (previewOverride) { previewOverride = null; pushStyles(); } });
 }
 ipcMain.on('styles:current', (e) => { e.returnValue = win && e.sender === win.webContents ? combinedCss() : ''; });
@@ -427,7 +435,13 @@ let pendingUpdate = null, lastCheckMsg = '';
 async function checkUpdates(manual) {
   if (!BOOT) { lastCheckMsg = 'Updates are off in this build'; return; }
   const r = await BOOT.check();
-  if (r.state === 'installed' && r.installed && r.installed !== BOOT.version) {
+  if (r.state === 'installed' && r.installed && r.installed !== BOOT.version && r.installed !== liveVersion) {
+    if (pendingUpdate !== r.installed && !pendingUpdate && hotApply(r.installed)) {
+      lastCheckMsg = `Updated to ${r.installed}`;
+      if (manual) run(`window.__nd&&window.__nd.toast&&window.__nd.toast(${JSON.stringify(`Updated to ${r.installed}. No restart needed.`)})`);
+      buildTray();
+      return;
+    }
     if (pendingUpdate !== r.installed) {
       pendingUpdate = r.installed;
       noteUpdateReady();
@@ -448,6 +462,55 @@ async function checkUpdates(manual) {
   buildTray();
 }
 // "Update ready" goes into Nutty's own notifications panel (see page/nd.js)
+// ---------- updates that don't need a restart ----------
+// Most updates only change what's drawn inside the page (page/nd.js, page/nd.css), the themes or the
+// small windows. Those are switched over live: the new page code takes over from the old one and the
+// book keeps playing. Anything else (this file, the preloads, Discord) still needs a restart.
+const HOT_FILES = /^(page\/|themes\/|assets\/|mini\.(html|css|js)$|settings\.(html|js)$|themes\.(html|js)$|offline\.html$)/;
+function listFiles(dir, base = '') {
+  const out = [];
+  for (const e of fs.readdirSync(path.join(dir, base), { withFileTypes: true })) {
+    const rel = base ? `${base}/${e.name}` : e.name;
+    if (e.isDirectory()) out.push(...listFiles(dir, rel)); else out.push(rel);
+  }
+  return out;
+}
+function changedFiles(a, b) {
+  const files = new Set([...listFiles(a), ...listFiles(b)]), out = [];
+  for (const rel of files) {
+    let x = null, y = null;
+    try { x = fs.readFileSync(path.join(a, rel)); } catch {}
+    try { y = fs.readFileSync(path.join(b, rel)); } catch {}
+    if (!x || !y || !x.equals(y)) out.push(rel);
+  }
+  return out;
+}
+function hotApply(version) {
+  try {
+    const dir = path.join(app.getPath('userData'), 'updates', version);
+    if (!fs.existsSync(path.join(dir, 'package.json'))) return false;
+    const changed = changedFiles(LIVE_DIR, dir);
+    const ok = changed.every((rel) => {
+      if (HOT_FILES.test(rel)) return true;
+      if (rel === 'package.json') { // fine if only the version number moved
+        try { const x = JSON.parse(fs.readFileSync(path.join(LIVE_DIR, rel), 'utf8')), y = JSON.parse(fs.readFileSync(path.join(dir, rel), 'utf8')); delete x.version; delete y.version; return JSON.stringify(x) === JSON.stringify(y); } catch { return false; }
+      }
+      return false;
+    });
+    if (!ok) return false;
+    LIVE_DIR = dir; liveVersion = version;
+    loadPageCode();
+    if (win && !win.isDestroyed()) {
+      const k = barCssKey; barCssKey = null;
+      if (k && k !== 'pending') win.webContents.removeInsertedCSS(k).catch(() => {});
+      fitTitleBar(); // the page code then posts a "Desktop app updated" note itself
+    }
+    if (changed.some((r) => r.startsWith('themes/'))) pushStyles();
+    const reloadIf = (w, re) => { if (w && !w.isDestroyed() && changed.some((r) => re.test(r))) w.webContents.reload(); };
+    reloadIf(miniWin, /^mini\./); reloadIf(settingsWin, /^settings\./); reloadIf(themesWin, /^themes\.(html|js)$/);
+    return true;
+  } catch (e) { console.error('hot update', e); return false; }
+}
 function noteUpdateReady() {
   if (!pendingUpdate) return;
   const n = { id: 'update-ready', ver: pendingUpdate, title: `Update ready: version ${pendingUpdate}`, text: "Click to restart and finish updating, or it'll apply next time you open the app.", act: 'restart' };
@@ -457,14 +520,14 @@ function updateMenuItems() {
   const items = [];
   if (pendingUpdate) items.push({ label: `Restart to update (${pendingUpdate})`, click: () => BOOT.restart() });
   items.push({ label: 'Check for updates', click: () => checkUpdates(true) });
-  items.push({ label: `Version ${BOOT ? BOOT.version : require('./package.json').version}${lastCheckMsg ? ' · ' + lastCheckMsg : ''}`, enabled: false });
+  items.push({ label: `Version ${liveVersion}${lastCheckMsg ? ' · ' + lastCheckMsg : ''}`, enabled: false });
   return items;
 }
 if (BOOT) {
   app.whenReady().then(() => {
     const st = BOOT.status;
     setTimeout(() => checkUpdates(false), 60 * 1000);
-    setInterval(() => checkUpdates(false), 4 * 60 * 60 * 1000);
+    setInterval(() => checkUpdates(false), 60 * 60 * 1000);
   });
 }
 
@@ -494,7 +557,7 @@ function openMini() {
   miniWin.setMenu(null);
   miniWin.webContents.on('will-navigate', (e) => e.preventDefault());
   miniWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  miniWin.loadFile(path.join(__dirname, 'mini.html'));
+  miniWin.loadFile(path.join(LIVE_DIR, 'mini.html'));
   miniWin.once('ready-to-show', () => { miniWin.show(); pushMini(); });
   const save = () => { if (!miniWin || miniWin.isDestroyed()) return; state.mini = { ...(state.mini || {}), ...miniWin.getBounds() }; saveState(); };
   miniWin.on('moved', save); miniWin.on('resized', save);
@@ -624,7 +687,7 @@ function createWindow() {
   // offline / can't reach the site
   wc.on('did-fail-load', (_e, code, desc, url, isMain) => {
     if (!isMain || code === -3) return; // -3 = navigation aborted, harmless
-    win.loadFile(path.join(__dirname, 'offline.html'), { query: { url: url || START, why: desc } });
+    win.loadFile(path.join(LIVE_DIR, 'offline.html'), { query: { url: url || START, why: desc } });
   });
 
   // keyboard shortcuts

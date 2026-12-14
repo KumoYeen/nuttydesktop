@@ -1,8 +1,18 @@
+window.__ndFeat="1.6.5";
 // Nutty Audiobooks desktop/iOS page features. Shared by the Electron app (core/main.js) and the iOS app.
 // Runs inside nutty-audiobooks.app pages. Returns {h,sx} for the desktop title-bar code.
 (()=>{
 const W=window;
 const ND_IOS=!!(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.nd);W.__nd=W.__nd||{};
+// Live updates: each version of this script is a "generation". When a newer one runs in the same page,
+// the older one's listeners and timers go quiet and its buttons are rebuilt by the new code.
+const GEN=String(window.__ndCodeVer||window.__ndFeat||'0');const NEWGEN=W.__nd.gen!==GEN;const HADGEN=!!W.__nd.gen;W.__nd.gen=GEN;
+const live=()=>W.__nd.gen===GEN;
+const on=(t,type,fn,o)=>{if(t)t.addEventListener(type,function(e){if(!live())return;return fn.call(this,e)},o)};
+if(NEWGEN&&HADGEN){try{
+  for(const x of document.querySelectorAll('#nd-acct,#nd-bar-tools,#nd-bell-badge,#nd-find,#nd-menu,#nd-modal,#nd-np-grip,#nd-np-tools,#nd-pop,#nd-ra-btn,#nd-find-btn,#nd-sb,#nd-side,#nd-strip,#nd-toast,.nd-app-note,.nd-app-list'))x.remove();
+  if(window.CSS&&CSS.highlights)['nd-spoken','nd-word','nd-find','nd-find-cur'].forEach(k=>CSS.highlights.delete(k));
+  W.__nd.sideKey='';W.__nd.wbwKey='';W.__nd.popList=null;W.__nd.pageList=null}catch(e){}}
 const gap=()=>{const o=navigator.windowControlsOverlay;if(o&&o.visible){const r=o.getTitlebarAreaRect();return Math.max(0,innerWidth-(r.x+r.width))}return (window.__ndGapFallback||0)};
 const find=()=>{const tb=document.querySelector('.nk-topbar');if(tb){const r=tb.getBoundingClientRect();if(r.height>=36&&r.top<=2&&r.width>=innerWidth*.4)return tb}
   const s=document.querySelector('button[aria-label="Search books"],button[aria-label*="search" i],input[type=search],input[placeholder*="Search" i]');let el=s;
@@ -80,9 +90,9 @@ function ensureRa(){const np=document.querySelector('.nk-np');
   const b=document.createElement('button');b.id='nd-ra-btn';b.type='button';npTools(np).appendChild(b);
   b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();setRaFull(!raOn())});
   setRaFull(raOn());
-  if(!W.__nd.raKeys){W.__nd.raKeys=1;addEventListener('keydown',e=>{if(e.key==='Escape'&&raOn()&&!findOpen()&&!document.getElementById('nd-modal')&&!document.getElementById('nd-pop')){e.preventDefault();e.stopPropagation();setRaFull(false)}},true);
+  if(W.__nd.raKeys!==GEN){W.__nd.raKeys=GEN;on(W,'keydown',e=>{if(e.key==='Escape'&&raOn()&&!findOpen()&&!document.getElementById('nd-modal')&&!document.getElementById('nd-pop')){e.preventDefault();e.stopPropagation();setRaFull(false)}},true);
     // sidebar links (Home, Browse, Library ...) shrink full-window read-along back to the side panel
-    addEventListener('click',e=>{if(raOn()&&e.target&&e.target.closest&&e.target.closest('.nk-sidebar a,.nk-side-link,.nk-tabbar a'))setRaFull(false)},true)}}
+    on(W,'click',e=>{if(raOn()&&e.target&&e.target.closest&&e.target.closest('.nk-sidebar a,.nk-side-link,.nk-tabbar a'))setRaFull(false)},true)}}
 // word-by-word read-along: Nutty times each sentence; words inside it are timed by length,
 // with small pauses after commas and full stops. Drawn with CSS highlights, so the page isn't changed.
 let wbwOn=true;try{wbwOn=localStorage.getItem('nd:wbw')!=='0'}catch(e){}
@@ -123,12 +133,12 @@ function wbwTick(){
   try{if(spoken)CSS.highlights.set('nd-spoken',new Highlight(spoken));else CSS.highlights.delete('nd-spoken');
     if(word)CSS.highlights.set('nd-word',new Highlight(word));}catch(e){}
   document.documentElement.classList.add('nd-wbw-active')}
-function wbwStart(){if(W.__nd.wbwLoop)return;W.__nd.wbwLoop=1;
-  const loop=()=>{try{wbwTick()}catch(e){}if(document.querySelector('.nk-ra__lines'))requestAnimationFrame(loop);else{wbwClear();W.__nd.wbwLoop=0}};
+function wbwStart(){if(W.__nd.wbwLoop===GEN)return;W.__nd.wbwLoop=GEN;
+  const loop=()=>{if(!live())return;try{wbwTick()}catch(e){}if(document.querySelector('.nk-ra__lines'))requestAnimationFrame(loop);else{wbwClear();W.__nd.wbwLoop=0}};
   requestAnimationFrame(loop)}
 // pressing play brings the read-along back to the narrator if you scrolled away
-if(!W.__nd.raPlayHook){W.__nd.raPlayHook=1;
-  document.addEventListener('play',e=>{if(!e.target||e.target.tagName!=='AUDIO'&&e.target.tagName!=='VIDEO')return;
+if(W.__nd.raPlayHook!==GEN){W.__nd.raPlayHook=GEN;
+  on(document,'play',e=>{if(!e.target||e.target.tagName!=='AUDIO'&&e.target.tagName!=='VIDEO')return;
     setTimeout(()=>{const jump=document.querySelector('.nk-ra__jump');
       if(jump&&jump.getClientRects().length&&getComputedStyle(jump).visibility!=='hidden'){jump.click();return}
       const line=document.querySelector('.nk-ra__line[data-active]');if(!line)return;
@@ -223,17 +233,17 @@ function openFind(){let bar=document.getElementById('nd-find');
       const a=b.dataset.a;if(a==='prev')stepFind(-1);else if(a==='next')stepFind(1);else if(a==='play')playHit();else if(a==='close')closeFind();
       if(a!=='close'&&!ND_IOS)inp.focus()});
     bar.addEventListener('pointerdown',e=>e.stopPropagation());
-    fd.timer=setInterval(()=>{if(!findOpen())return;placeFind();const k=fd.srcKey;findSource();if(fd.srcKey!==k&&fd.q)runFind(true);else{paintFind();updFindUi()}},400);
+    fd.timer=setInterval(()=>{if(!live()||!findOpen())return;placeFind();const k=fd.srcKey;findSource();if(fd.srcKey!==k&&fd.q)runFind(true);else{paintFind();updFindUi()}},400);
     placeFind();runFind(false);if(fd.q)showHit()}
   const inp=bar.querySelector('input');inp.focus();inp.select()}
 W.__nd.openFind=openFind;W.__nd.closeFind=closeFind;
-if(!W.__nd.findKeys){W.__nd.findKeys=1;
-  addEventListener('keydown',e=>{const k=(e.key||'').toLowerCase();
+if(W.__nd.findKeys!==GEN){W.__nd.findKeys=GEN;
+  on(W,'keydown',e=>{const k=(e.key||'').toLowerCase();
     if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&k==='f'){e.preventDefault();e.stopImmediatePropagation();openFind();return}
     if(!findOpen())return;
     if(k==='escape'){e.preventDefault();e.stopImmediatePropagation();closeFind();return}
     if(k==='f3'||((e.ctrlKey||e.metaKey)&&k==='g')){e.preventDefault();e.stopImmediatePropagation();stepFind(e.shiftKey?-1:1)}},true);
-  addEventListener('resize',()=>placeFind())}
+  on(W,'resize',()=>placeFind())}
 function ensureFindBtn(){const np=document.querySelector('.nk-np');if(!np)return;
   const has=!!np.querySelector('.nk-ra__lines');let b=np.querySelector('#nd-find-btn');
   if(!has){if(b)b.remove();return}
@@ -293,11 +303,14 @@ function ndModal(title,sub){closePop();closeModal();const m=document.createEleme
   return m.querySelector('.nd-modal-body')}
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
 // ---- sleep timer (Spotify: Now playing ... > Sleep timer) ----
-if(!W.__nd.sleep){const S={mode:'',end:0,src:'',cs:0,ce:0,vol:null,fadeA:null};const FADE=8;
+if(W.__nd.sleepGen!==GEN){W.__nd.sleepGen=GEN;const S=W.__nd.sleepS||(W.__nd.sleepS={mode:'',end:0,src:'',cs:0,ce:0,vol:null,fadeA:null});const FADE=8;
   const restore=()=>{if(S.fadeA&&S.vol!=null){try{S.fadeA.volume=S.vol}catch(e){}}S.fadeA=null;S.vol=null};
   const fade=(a,rem)=>{if(ND_IOS||!a)return;if(rem>FADE){if(S.fadeA)restore();return}
     if(!S.fadeA){S.fadeA=a;S.vol=a.volume}try{a.volume=Math.max(0,Math.min(1,S.vol*rem/FADE))}catch(e){}};
-  const stop=msg=>{const a=ndAudio();if(a&&!a.paused)a.pause();setTimeout(restore,400);S.mode='';S.end=0;if(msg)ndToast(msg);paint()};
+  const sleepNote=()=>{try{const n=nowInfo();if(!n||!W.__nd.notes)return;const tEl=document.querySelector('.nk-bar__title');const href=tEl&&tEl.getAttribute('href');
+      const clock=new Date().toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+      W.__nd.notes.add({id:'sleep-'+Date.now(),title:'Sleep timer paused '+(n.book||n.part||'your book'),text:(n.chapter?n.chapter+' · ':'')+'stopped at '+fmtT(n.t)+' ('+clock+')',act:href&&href.charAt(0)==='/'?'url:'+href:''})}catch(e){}};
+  const stop=msg=>{if(msg)sleepNote();const a=ndAudio();if(a&&!a.paused)a.pause();setTimeout(restore,400);S.mode='';S.end=0;if(msg)ndToast(msg);paint()};
   const left=()=>{if(S.mode==='min')return Math.max(0,(S.end-Date.now())/1000);
     if(S.mode==='chapter'){const n=nowInfo();return n?Math.max(0,(S.ce-n.t)/(n.rate||1)):0}return 0};
   const label=()=>S.mode==='min'?fmtT(left()):S.mode==='chapter'?'End of chapter':'';
@@ -311,7 +324,7 @@ if(!W.__nd.sleep){const S={mode:'',end:0,src:'',cs:0,ce:0,vol:null,fadeA:null};c
     if(n.t<S.cs-1||n.t>S.ce+5){S.cs=n.cs;S.ce=n.ce}// you skipped to another chapter: follow it
     if(n.t>=S.ce-0.15||n.a.ended){if(n.t>S.ce+0.05&&n.t-S.ce<5&&S.ce<n.d)try{n.a.currentTime=S.ce}catch(e){}stop('Sleep timer: paused at the end of the chapter.');return}
     if(n.playing)fade(n.a,(S.ce-n.t)/(n.rate||1));paint()}
-  setInterval(tick,250);
+  const sid=setInterval(()=>{if(!live()){clearInterval(sid);return}tick()},250);
   W.__nd.sleep={
     set(mode,mins){restore();if(mode==='min'){S.mode='min';S.end=Date.now()+mins*60000;ndToast('Sleep timer set for '+(mins>=60?(mins/60)+(mins===60?' hour':' hours'):mins+' minutes')+'.')}
       else{const n=nowInfo();if(!n){ndToast('Play a book first, then set the timer for the end of its chapter.');return}
@@ -327,7 +340,7 @@ if(!W.__nd.sleep){const S={mode:'',end:0,src:'',cs:0,ce:0,vol:null,fadeA:null};c
       if(S.mode){items.push({sep:1});items.push({label:'Turn off timer',run:()=>W.__nd.sleep.off()})}
       popMenu(anchor,'Sleep timer',items)}}}
 // ---- listening stats (kept on this device) ----
-if(!W.__nd.stats){const KEY='nd:stats';
+if(W.__nd.statsGen!==GEN){W.__nd.statsGen=GEN;if(W.__nd.stats&&W.__nd.stats.save)W.__nd.stats.save();const KEY='nd:stats';
   const load=()=>{try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&o.v===1&&o.days&&o.books)return o}catch(e){}return {v:1,since:Date.now(),days:{},books:{}}};
   let st=load(),dirty=0,last=Date.now();
   const dayKey=d=>{d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -335,12 +348,12 @@ if(!W.__nd.stats){const KEY='nd:stats';
       const bk=Object.keys(st.books);if(bk.length>150)bk.sort((x,y)=>(st.books[x].last||0)-(st.books[y].last||0)).slice(0,bk.length-150).forEach(k=>delete st.books[k]);
       const cut=dayKey(new Date(Date.now()-400*864e5));for(const k of Object.keys(st.days))if(k<cut)delete st.days[k];
       localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
-  setInterval(()=>{const now=Date.now(),dt=Math.min(2,Math.max(0,(now-last)/1000));last=now;
+  const stid=setInterval(()=>{if(!live()){clearInterval(stid);return}const now=Date.now(),dt=Math.min(2,Math.max(0,(now-last)/1000));last=now;
     const n=nowInfo();if(!n||!n.playing||n.a.readyState<3)return;
     const k=dayKey();st.days[k]=(st.days[k]||0)+dt;
     const name=n.book||n.part||'Unknown';const e=st.books[name]||(st.books[name]={s:0});e.s+=dt;e.last=now;if(n.art&&n.art.length<500)e.art=n.art;
     dirty+=dt;if(dirty>=15)save()},1000);
-  addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+  on(W,'pagehide',save);on(document,'visibilitychange',()=>{if(document.hidden)save()});
   W.__nd.stats={data:()=>st,dayKey:dayKey,save:save,reset(){st={v:1,since:Date.now(),days:{},books:{}};save()}}}
 function openStats(){const S=W.__nd.stats,st=S.data();
   const since=new Date(st.since||Date.now()).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
@@ -384,16 +397,16 @@ function openShortcuts(){const mac=IS_MACISH,desk=!ND_IOS;
     for(const [k,what] of rows){const r=el('div','nd-key-row');r.appendChild(el('span',null,what));const kk=el('span','nd-key-combo');
       k.split(' / ').forEach((part,ix)=>{if(ix)kk.appendChild(el('i',null,'/'));kk.appendChild(el('kbd',null,part))});r.appendChild(kk);tb.appendChild(r)}
     body.appendChild(tb)}}
-if(!W.__nd.xKeys){W.__nd.xKeys=1;
-  addEventListener('keydown',e=>{const k=(e.key||'').toLowerCase(),mod=e.ctrlKey||e.metaKey;
+if(W.__nd.xKeys!==GEN){W.__nd.xKeys=GEN;
+  on(W,'keydown',e=>{const k=(e.key||'').toLowerCase(),mod=e.ctrlKey||e.metaKey;
     if(mod&&!e.shiftKey&&!e.altKey&&(k==='k'||k==='l')){e.preventDefault();e.stopImmediatePropagation();closeModal();focusSearch();return}
     if(mod&&e.shiftKey&&k==='m'&&!ND_IOS&&window.ndApp){e.preventDefault();e.stopImmediatePropagation();window.ndApp.action('mini');return}
     if(mod&&(k==='/'||k==='?')){e.preventDefault();e.stopImmediatePropagation();document.getElementById('nd-modal')?closeModal():openShortcuts();return}
     if(k==='escape'&&(document.getElementById('nd-pop')||document.getElementById('nd-modal'))){e.preventDefault();e.stopImmediatePropagation();if(document.getElementById('nd-pop'))closePop();else closeModal();return}
     if(isTyping(e.target))return;
     if(e.shiftKey&&!mod&&!e.altKey&&(k==='arrowleft'||k==='arrowright')){const a=ndAudio();if(a){e.preventDefault();e.stopImmediatePropagation();a.currentTime=Math.max(0,a.currentTime+(k==='arrowleft'?-10:10))}}},true);
-  addEventListener('pointerdown',e=>{const p=document.getElementById('nd-pop');if(p&&!p.contains(e.target)&&!(e.target.closest&&e.target.closest('.nd-sleep-btn,.nd-more-btn')))closePop()},true);
-  addEventListener('resize',closePop)}
+  on(W,'pointerdown',e=>{const p=document.getElementById('nd-pop');if(p&&!p.contains(e.target)&&!(e.target.closest&&e.target.closest('.nd-sleep-btn,.nd-more-btn')))closePop()},true);
+  on(W,'resize',closePop)}
 // ---- buttons: player bar (desktop) and the now-playing panel ----
 function npTools(np){let t=np.querySelector('#nd-np-tools');if(!t){t=document.createElement('div');t.id='nd-np-tools';np.appendChild(t)}return t}
 function sleepBtn(cls){const b=document.createElement('button');b.type='button';b.className='nd-sleep-btn '+cls;b.innerHTML=MOON+'<span class="nd-sleep-left"></span>';b.title='Sleep timer';b.setAttribute('aria-label','Sleep timer');
@@ -425,6 +438,67 @@ W.__nd.nowState=()=>{const n=nowInfo();if(!n)return {has:false};
   return {wbw:wbwOn,cueS:cueS,cueE:cueE,has:true,book:n.book,part:n.part,chapter:n.chapter,t:n.t,d:n.d,cs:n.cs,ce:n.ce,hasMarks:n.hasMarks,playing:n.playing,rate:n.rate,art:(()=>{try{return n.art&&n.art.length<2000?new URL(n.art,location.href).href:''}catch(e){return ''}})(),
     line:ln?(ln.textContent||'').trim():'',next:nx?(nx.textContent||'').trim():'',sleep:W.__nd.sleep.state()}};
 W.__nd.openStats=openStats;W.__nd.openShortcuts=openShortcuts;
+// ---------- app notifications inside Nutty's own notifications panel and /notifications page ----------
+// What's new, by version (shown once when the app updates).
+const ND_NOTES={'1.6.5':'Updates that only change how the app looks and works inside the window now apply while you listen, without restarting.','1.6.4':'App notifications (updates, sleep timer) now show up here, in Nutty’s own notifications, instead of popping up on your desktop.'};
+const vcmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d<0?-1:1}return 0};
+const ago=t=>{const s=Math.max(0,(Date.now()-t)/1000);if(s<60)return 'Just now';if(s<3600)return Math.floor(s/60)+'m ago';if(s<86400)return Math.floor(s/3600)+'h ago';return Math.floor(s/86400)+'d ago'};
+if(W.__nd.notesGen!==GEN){W.__nd.notesGen=GEN;const KEY='nd:notes';
+  const load=()=>{try{const a=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(a)?a.filter(x=>x&&x.id&&x.title):[]}catch(e){return []}};
+  const save=a=>{try{localStorage.setItem(KEY,JSON.stringify(a.slice(0,30)))}catch(e){}};
+  W.__nd.notes={
+    list:load,
+    add(n){if(!n||!n.title)return;const a=load();const id=String(n.id||('n'+Date.now()));const i=a.findIndex(x=>x.id===id);
+      if(i>=0&&n.ver!=null&&a[i].ver===n.ver)return;// already told you about this one
+      if(i>=0)a.splice(i,1);
+      a.unshift({id:id,title:String(n.title).slice(0,160),text:String(n.text||'').slice(0,400),act:String(n.act||''),ver:n.ver==null?null:String(n.ver),t:Date.now(),unread:true});
+      save(a);W.__nd.popList=null;W.__nd.pageList=null;try{renderNotes()}catch(e){}},
+    remove(id){save(load().filter(x=>x.id!==id))},
+    markRead(){const a=load();if(a.some(x=>x.unread)){a.forEach(x=>{x.unread=false});save(a)}}}}
+W.__nd.toast=ndToast;
+function noteAct(n){const a=n.act||'';
+  if(a==='restart'||a==='updates'){if(window.ndApp)window.ndApp.action(a)}
+  else if(a==='stats')openStats();
+  else if(a.indexOf('url:')===0){try{const u=new URL(a.slice(4),location.href);if(u.origin===location.origin)location.assign(u.href)}catch(e){}}}
+function noteRow(n,page){const P=page?'nk-note':'nk-notepop';
+  const li=el('li',(page?'nk-note':'nk-notepop__row')+' nd-app-note');li.setAttribute('data-nd-id',n.id);if(n.unread)li.setAttribute('data-unread','true');
+  const wrap=page?el('div','nk-note__head nk-note__head--tight'):li;
+  wrap.appendChild(el('span',P+'__dot'));const mid=el('div','min-w-0 flex-1');
+  const title=el('span',P+'__title');const link=el(n.act?'button':'span',P+'__link',n.title);
+  if(n.act){link.type='button';link.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();noteAct(n)})}
+  title.appendChild(link);mid.appendChild(title);
+  if(n.text){const p=el('p',P+'__text',n.text);if(!page)p.setAttribute('data-clamp','true');mid.appendChild(p)}
+  mid.appendChild(el('span',P+'__time',(ND_IOS?'Nutty app':'Desktop app')+' · '+ago(n.t)));
+  wrap.appendChild(mid);if(page)li.appendChild(wrap);return li}
+function syncRows(ul,list,page){const have=[...ul.children].filter(x=>x.classList.contains('nd-app-note'));
+  const key=list.map(n=>n.id+':'+n.t+':'+(n.unread?1:0)).join('|')+'|'+Math.floor(Date.now()/60000);
+  if(ul.getAttribute('data-nd-key')===key&&have.length===list.length&&(!have.length||ul.firstElementChild===have[0]))return;
+  have.forEach(x=>x.remove());const frag=document.createDocumentFragment();list.forEach(n=>frag.appendChild(noteRow(n,page)));
+  ul.insertBefore(frag,ul.firstChild);ul.setAttribute('data-nd-key',key)}
+function bellBadge(count){const bell=[...document.querySelectorAll('button[aria-label="Notifications"],a[aria-label="Notifications"]')].find(b=>b.getClientRects().length);
+  let b=document.getElementById('nd-bell-badge');
+  if(!bell||!count){if(b)b.remove();return}
+  const host=bell.parentElement;if(!b||b.parentElement!==host){if(b)b.remove();b=el('span');b.id='nd-bell-badge';b.setAttribute('aria-hidden','true');host.appendChild(b)}
+  if(getComputedStyle(host).position==='static')host.style.position='relative';
+  const t=count>9?'9+':String(count);if(b.textContent!==t)b.textContent=t;
+  // Nutty's own unread counter sits here too: move ours under it
+  const other=[...host.children].some(x=>x!==bell&&x!==b&&/^[0-9]+[+]?$/.test((x.textContent||'').trim()));b.classList.toggle('nd-alt',other)}
+function renderNotes(){if(!W.__nd.notes)return;const N=W.__nd.notes;
+  const pop=document.querySelector('.nk-notepop');
+  if(pop){if(!W.__nd.popList){W.__nd.popList=N.list();N.markRead()}// keep the unread dots while it's open
+    const list=W.__nd.popList;let ul=pop.querySelector('.nk-notepop__list');const body=pop.querySelector('.nk-notepop__body');
+    if(!ul&&body&&list.length){ul=el('ul','nk-notepop__list nd-app-list');ul.setAttribute('role','list');body.insertBefore(ul,body.firstChild)}
+    if(ul)syncRows(ul,list,false)}
+  else W.__nd.popList=null;
+  const pg=location.pathname.indexOf('/notifications')===0&&document.querySelector('.nk-notes');
+  if(pg){if(!W.__nd.pageList){W.__nd.pageList=N.list();N.markRead()}syncRows(pg,W.__nd.pageList,true)}
+  else W.__nd.pageList=null;
+  bellBadge(N.list().filter(n=>n.unread).length)}
+function checkVersionNote(){const v=(ND_IOS&&window.__ndFeat)||W.__nd.appVersion;if(!v||W.__nd.verChecked===v||!W.__nd.notes)return;const hot=!!W.__nd.verChecked;W.__nd.verChecked=v;
+  let last='';try{last=localStorage.getItem('nd:lastVer')||''}catch(e){}
+  try{localStorage.setItem('nd:lastVer',v)}catch(e){}
+  for(const n of W.__nd.notes.list())if(n.id==='update-ready'&&n.ver&&vcmp(n.ver,v)<=0)W.__nd.notes.remove(n.id);
+  if((last&&vcmp(v,last)>0)||(!last&&ND_NOTES[v]))W.__nd.notes.add({id:'updated-'+v,ver:v,title:(ND_IOS?'Nutty app':'Desktop app')+' updated to '+v,text:(ND_NOTES[v]||'You’re on the latest version.')+(hot?' Applied in the background, no restart needed.':'')})}
 // app settings live in the profile-picture dropdown
 function ensureAcct(){const btn=document.querySelector('[aria-label="Account menu"]');
   if(!btn||btn.getAttribute('aria-expanded')!=='true')return;
@@ -463,8 +537,8 @@ function ensureSb(){
     th.style.height=h+'px';th.style.transform='translateY('+y+'px)';geo={top,track,h,max};
   };
   const flash=()=>{sb.classList.add('show');clearTimeout(hideT);hideT=setTimeout(()=>sb.classList.remove('show'),1000)};
-  addEventListener('scroll',()=>{update();flash()},{passive:true});
-  addEventListener('resize',update);
+  on(W,'scroll',()=>{update();flash()},{passive:true});
+  on(W,'resize',update);
   try{const ro=new ResizeObserver(update);ro.observe(document.body)}catch(e){}
   th.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();
     sb.classList.add('drag');const y0=e.clientY,s0=se().scrollTop;
@@ -517,6 +591,7 @@ function apply(){
   try{ensureRa()}catch(e){}
   try{ensureFindBtn();placeFind()}catch(e){}
   try{ensureExtras()}catch(e){}
+  try{checkVersionNote();renderNotes()}catch(e){}
   if(!ND_IOS){try{ensureSb()}catch(e){}}
   const sb=document.querySelector('.nk-sidebar');if(sb&&sb.scrollLeft)sb.scrollLeft=0;
   const bar=find(),old=document.querySelector('[data-nd-bar]');
@@ -561,7 +636,7 @@ function apply(){
     }}
   return W.__nd.h}
 W.__nd.apply=apply;
-if(!W.__nd.mo){let t=0,last=0;const later=()=>{if(t)return;const wait=Math.max(0,250-(Date.now()-last));t=setTimeout(()=>{t=0;last=Date.now();apply()},wait)};
+if(W.__nd.moGen!==GEN){if(W.__nd.mo)try{W.__nd.mo.disconnect()}catch(e){}W.__nd.moGen=GEN;let t=0,last=0;const later=()=>{if(t)return;const wait=Math.max(0,250-(Date.now()-last));t=setTimeout(()=>{t=0;last=Date.now();apply()},wait)};
   W.__nd.mo=new MutationObserver(later);W.__nd.mo.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','open','hidden','aria-hidden','aria-expanded']});
-  addEventListener('resize',later);addEventListener('scroll',later,true);navigator.windowControlsOverlay&&navigator.windowControlsOverlay.addEventListener('geometrychange',later)}
+  on(W,'resize',later);on(W,'scroll',later,true);on(navigator.windowControlsOverlay,'geometrychange',later)}
 apply();return {h:W.__nd.h,sx:W.__nd.sx}})()

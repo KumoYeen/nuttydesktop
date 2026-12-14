@@ -1,9 +1,9 @@
 {
-  "version": "1.6.4",
-  "bundle": "app-1.6.4.bundle",
-  "sha256": "991148bdd9ebca690c9de72d526d236c53ff47c1ca9dc9704a5dc4b688309cde",
+  "version": "1.6.5",
+  "bundle": "app-1.6.5.bundle",
+  "sha256": "8131452a5f6a5ab86ac7db9bf2a776b438b46151c15286e13b3342f4539ad5fd",
   "minBoot": 1,
-  "notes": "App notifications (update ready, what's new, sleep timer) now show up in Nutty's own notifications panel and page, with an unread count on the bell.",
+  "notes": "Updates that only change the app's page features, themes or small windows now apply live without restarting, so your book keeps playing. (This one needs one last restart.)",
   "date": "2026-12-14",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }
