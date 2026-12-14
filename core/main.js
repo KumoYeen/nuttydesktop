@@ -60,7 +60,29 @@ function ensureStartMenuShortcut() {
 }
 app.whenReady().then(ensureStartMenuShortcut);
 
-function showWindow() { if (!win) return createWindow(); if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+function showWindow() {
+  if (!win) return createWindow();
+  if (win.isMinimized()) win.restore();
+  win.show(); if (pendingMaximize) { pendingMaximize = false; win.maximize(); } win.focus();
+}
+
+// ---------- running in the background ----------
+// Closing the window keeps the app (and whatever is playing) running in the tray, like Discord and
+// Spotify; Quit in the tray menu really closes it. It can also start when you sign in, straight into the tray.
+const BG_FLAG = '--background';
+let startHidden = process.argv.includes(BG_FLAG), pendingMaximize = false;
+const LOGIN_OK = process.platform === 'win32' || IS_MAC;
+const loginOpts = () => (IS_MAC ? {} : { path: process.execPath, args: [BG_FLAG] });
+function loginOn() { try { return !!app.getLoginItemSettings(loginOpts()).openAtLogin; } catch { return false; } }
+function setLogin(on) {
+  try { app.setLoginItemSettings({ ...loginOpts(), openAtLogin: !!on }); } catch {}
+  state.openAtLogin = !!on; saveState(); buildTray();
+}
+const loginLabel = IS_MAC ? 'Open at login' : 'Start with Windows (in the tray)';
+const loginItem = () => (LOGIN_OK ? [{ label: loginLabel, type: 'checkbox', checked: loginOn(), click: (m) => setLogin(m.checked) }] : []);
+const trayItem = () => ({ label: IS_MAC ? 'Keep running when I close the window' : 'Keep running in the tray when I close the window', type: 'checkbox', checked: state.closeToTray, click: (m) => { state.closeToTray = m.checked; saveState(); buildTray(); } });
+// restarting for an update always brings the window back, even if the app was started in the tray
+function restartApp() { app.relaunch({ args: process.argv.slice(1).filter((a) => a !== BG_FLAG) }); app.exit(0); }
 
 // Small helpers run inside the page to control whatever audio element the site's player uses.
 const mediaJS = {
@@ -365,7 +387,7 @@ function appMenu() {
   const wc = win && win.webContents;
   const zoom = (d) => { if (!wc) return; state.zoom = d === 0 ? 0 : Math.max(-3, Math.min(4, wc.getZoomLevel() + d)); wc.setZoomLevel(state.zoom); saveState(); };
   return Menu.buildFromTemplate([
-    ...(pendingUpdate ? [{ label: `Restart to update (${pendingUpdate})`, click: () => BOOT.restart() }, { type: 'separator' }] : []),
+    ...(pendingUpdate ? [{ label: `Restart to update (${pendingUpdate})`, click: () => restartApp() }, { type: 'separator' }] : []),
     { label: 'Themes', submenu: [
       ...allStyles().map((st) => ({ label: st.name, type: 'checkbox', checked: st.enabled, click: (m) => setStyleOn(st.id, m.checked) })),
       { type: 'separator' },
@@ -407,7 +429,8 @@ function appMenu() {
     { label: 'Actual size', accelerator: 'CmdOrCtrl+0', click: () => zoom(0) },
     { label: 'Full screen', accelerator: 'F11', click: () => win && win.setFullScreen(!win.isFullScreen()) },
     { type: 'separator' },
-    { label: 'Keep playing in the tray when I close the window', type: 'checkbox', checked: state.closeToTray, click: (m) => { state.closeToTray = m.checked; saveState(); buildTray(); } },
+    trayItem(),
+    ...loginItem(),
     { type: 'separator' },
     { type: 'separator' },
     ...updateMenuItems().filter((i) => !String(i.label).startsWith('Restart to update')),
@@ -422,7 +445,7 @@ ipcMain.on('app-action', (e, name, x, y) => {
   else if (name === 'discord') openDiscordSettings();
   else if (name === 'updates') checkUpdates(true);
   else if (name === 'mini') toggleMini();
-  else if (name === 'restart') { if (pendingUpdate && BOOT) BOOT.restart(); else checkUpdates(true); }
+  else if (name === 'restart') { if (pendingUpdate && BOOT) restartApp(); else checkUpdates(true); }
 });
 ipcMain.on('app-menu', (e, x, y) => {
   if (!win || e.sender !== win.webContents || !(isSite(e.sender.getURL()) || e.sender.getURL().startsWith('file:'))) return;
@@ -446,7 +469,7 @@ async function checkUpdates(manual) {
       pendingUpdate = r.installed;
       noteUpdateReady();
       // only pop up on the desktop when you're not looking at the app
-      if (!win || !win.isVisible() || !win.isFocused()) BOOT.notify('Update ready', `Nutty Audiobooks ${r.installed} is ready. Click to restart now, or it'll apply next time you open the app.`, () => BOOT.restart());
+      if (!win || !win.isVisible() || !win.isFocused()) BOOT.notify('Update ready', `Nutty Audiobooks ${r.installed} is ready. Click to restart now, or it'll apply next time you open the app.`, () => restartApp());
     }
     lastCheckMsg = `Version ${r.installed} is ready`;
   } else if (r.state === 'full-download-needed') {
@@ -518,7 +541,7 @@ function noteUpdateReady() {
 }
 function updateMenuItems() {
   const items = [];
-  if (pendingUpdate) items.push({ label: `Restart to update (${pendingUpdate})`, click: () => BOOT.restart() });
+  if (pendingUpdate) items.push({ label: `Restart to update (${pendingUpdate})`, click: () => restartApp() });
   items.push({ label: 'Check for updates', click: () => checkUpdates(true) });
   items.push({ label: `Version ${liveVersion}${lastCheckMsg ? ' · ' + lastCheckMsg : ''}`, enabled: false });
   return items;
@@ -614,7 +637,8 @@ function buildTray() {
     { label: 'Show on Discord', type: 'checkbox', checked: dcfg().enabled && !!dcfg().appId, click: (m) => { if (!dcfg().appId) { openDiscordSettings(); buildTray(); return; } state.discord = { ...dcfg(), enabled: m.checked }; saveState(); if (!m.checked) presence.stop(); lastKey = ''; presenceTick(); } },
     { label: 'Discord status settings…', click: openDiscordSettings },
     { type: 'separator' },
-    { label: 'Keep playing in the tray when I close the window', type: 'checkbox', checked: state.closeToTray, click: (m) => { state.closeToTray = m.checked; saveState(); } },
+    trayItem(),
+    ...loginItem(),
     { type: 'separator' },
     ...updateMenuItems(),
     { label: 'Quit', click: () => { quitting = true; app.quit(); } },
@@ -646,9 +670,9 @@ function createWindow() {
     },
   });
   if (!IS_MAC) win.setMenu(null);
-  if (state.maximized) win.maximize();
+  if (state.maximized) { if (startHidden) pendingMaximize = true; else win.maximize(); }
   applyBackdrop();
-  win.once('ready-to-show', () => { win.show(); try { global.__ndBoot && global.__ndBoot.markGood(); } catch {} });
+  win.once('ready-to-show', () => { if (startHidden) { startHidden = false; for (const w of BrowserWindow.getAllWindows()) if (w !== win && !w.isDestroyed() && w.webContents.getURL().startsWith('data:text/html')) w.destroy(); } else win.show(); try { global.__ndBoot && global.__ndBoot.markGood(); } catch {} });
 
   const wc = win.webContents;
   wc.on('dom-ready', () => { barCssKey = null; fitTitleBar(); });
@@ -715,12 +739,22 @@ function createWindow() {
     if (cmd === 'browser-forward' && wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward();
   });
 
-  // closing: keep playing in the tray if something is playing (like Spotify), otherwise quit
+  // closing: keep running in the tray (like Discord and Spotify); Quit in the tray menu closes it for real
   win.on('close', async (e) => {
     if (quitting) return;
     if (IS_MAC) { e.preventDefault(); if (win.isFullScreen()) { win.once('leave-full-screen', () => win.hide()); win.setFullScreen(false); } else win.hide(); return; }
-    if (state.closeToTray && playing) { e.preventDefault(); win.hide(); return; }
+    if (state.closeToTray && tray) {
+      e.preventDefault(); win.hide();
+      if (!state.trayHintShown) {
+        state.trayHintShown = true; saveState();
+        if (BOOT) BOOT.notify('Still running in the tray', 'Nutty Audiobooks keeps running (and playing) in the background. Click the almond in the tray to open it, or right-click it and choose Quit.', showWindow);
+      }
+      return;
+    }
   });
+  // never hold up Windows shutting down or signing out
+  win.on('query-session-end', () => { quitting = true; });
+  win.on('session-end', () => { quitting = true; });
   win.on('closed', () => { win = null; if (!quitting) app.quit(); });
 
   if (!poller) poller = setInterval(pollStatus, 800);
@@ -742,6 +776,7 @@ app.whenReady().then(() => {
     buildTray();
   } catch {}
 
+  if (LOGIN_OK && state.openAtLogin && process.platform === 'win32' && !loginOn()) setLogin(true);
   createWindow();
 });
 
@@ -758,6 +793,8 @@ function buildMacMenus() {
       { label: 'Settings…', accelerator: 'Cmd+,', click: (_m, w) => appMenu().popup(w ? { window: w } : undefined) },
       { label: 'Themes…', accelerator: 'Cmd+Shift+T', click: openThemes },
       { label: 'Discord Status…', click: openDiscordSettings },
+      { type: 'separator' },
+      ...loginItem(),
       { type: 'separator' }, { role: 'services' }, { type: 'separator' },
       { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' },
       { label: 'Quit Nutty Audiobooks', accelerator: 'Cmd+Q', click: () => { quitting = true; app.quit(); } },

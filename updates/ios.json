@@ -1,22 +1,22 @@
 {
-  "version": "1.6.5",
+  "version": "1.6.6",
   "files": [
     {
       "name": "nd.js",
-      "path": "ios/1.6.5/nd.js",
-      "sha256": "53a464bf8df34feb32365afdc650f7c1835aa1c2555fc46a7f775319a4f50125"
+      "path": "ios/1.6.6/nd.js",
+      "sha256": "e21ed18695f7d1d6e3427a3d4c5ef92179235b94e250a003b91bd945ec678bac"
     },
     {
       "name": "nd.css",
-      "path": "ios/1.6.5/nd.css",
+      "path": "ios/1.6.6/nd.css",
       "sha256": "727a93936de142a13354205db42c7225ec3f306e2ff4d740a8d349ef2724378a"
     },
     {
       "name": "spotify-style.css",
-      "path": "ios/1.6.5/spotify-style.css",
+      "path": "ios/1.6.6/spotify-style.css",
       "sha256": "c0aa4e7f6b53363ef71e6d00fe589510d648b352e954e53aea86270387727963"
     }
   ],
-  "notes": "Updates that only change the app's page features, themes or small windows now apply live without restarting, so your book keeps playing. (This one needs one last restart.)",
+  "notes": "Runs in the background: closing the window keeps the app in the tray, and it can start with your computer straight into the tray.",
   "date": "2026-12-14"
 }

@@ -1,9 +1,9 @@
 {
-  "version": "1.6.5",
-  "bundle": "app-1.6.5.bundle",
-  "sha256": "8131452a5f6a5ab86ac7db9bf2a776b438b46151c15286e13b3342f4539ad5fd",
+  "version": "1.6.6",
+  "bundle": "app-1.6.6.bundle",
+  "sha256": "b05a3ff1b3668309e63ff9eca5b98debc0e7a04a0630a921eaad76029a3ee46d",
   "minBoot": 1,
-  "notes": "Updates that only change the app's page features, themes or small windows now apply live without restarting, so your book keeps playing. (This one needs one last restart.)",
+  "notes": "Runs in the background: closing the window keeps the app in the tray, and it can start with your computer straight into the tray.",
   "date": "2026-12-14",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }
