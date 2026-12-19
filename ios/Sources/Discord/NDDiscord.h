@@ -7,6 +7,12 @@ NS_ASSUME_NONNULL_BEGIN
 @interface NDDiscord : NSObject
 
 + (BOOL)available;
+/// Path of the log file (SDK messages, steps, and the last crash).
++ (NSString *)logPath;
+/// Writes a line to the log (kept across crashes).
++ (void)log:(NSString *)line;
+/// Records uncaught exceptions and crash signals into the log.
++ (void)installCrashLogging;
 + (instancetype)shared;
 
 /// "ready", "connecting", "disconnected", or "error: …"

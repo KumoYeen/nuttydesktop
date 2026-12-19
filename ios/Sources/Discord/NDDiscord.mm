@@ -1,4 +1,28 @@
 #import "NDDiscord.h"
+#include <execinfo.h>
+#include <signal.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+#include <fcntl.h>
+#include <time.h>
+
+static int gLogFd = -1;
+static void NDLogRaw(const char *s) {
+    if (gLogFd < 0) return;
+    char ts[32]; time_t t = time(NULL); struct tm tmv; localtime_r(&t, &tmv); strftime(ts, sizeof ts, "%H:%M:%S ", &tmv);
+    write(gLogFd, ts, strlen(ts)); write(gLogFd, s, strlen(s)); write(gLogFd, "\n", 1);
+}
+static void NDSignal(int sig) {
+    char buf[64]; snprintf(buf, sizeof buf, "CRASH: signal %d", sig); NDLogRaw(buf);
+    void *frames[64]; int n = backtrace(frames, 64);
+    if (gLogFd >= 0) backtrace_symbols_fd(frames, n, gLogFd);
+    signal(sig, SIG_DFL); raise(sig);
+}
+static void NDException(NSException *e) {
+    NSString *s = [NSString stringWithFormat:@"CRASH: %@: %@\n%@", e.name, e.reason, [e.callStackSymbols componentsJoinedByString:@"\n"]];
+    NDLogRaw(s.UTF8String);
+}
 
 #if __has_include(<discord_partner_sdk/discordpp.h>)
 #define ND_HAS_DISCORD 1
@@ -22,6 +46,26 @@ static NSString *ND(const std::string &s) { return [NSString stringWithUTF8Strin
 
 + (BOOL)available { return ND_HAS_DISCORD ? YES : NO; }
 
++ (NSString *)logPath {
+    NSString *dir = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
+    return [dir stringByAppendingPathComponent:@"discord.log"];
+}
+
++ (void)log:(NSString *)line { NDLogRaw(line.UTF8String ?: ""); }
+
++ (void)installCrashLogging {
+    NSString *path = [self logPath];
+    // keep the log small: start over when it passes 200 KB
+    NSDictionary *attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:path error:nil];
+    int flags = O_WRONLY | O_CREAT | O_APPEND;
+    if ([attrs fileSize] > 200 * 1024) flags |= O_TRUNC;
+    gLogFd = open(path.fileSystemRepresentation, flags, 0644);
+    NDLogRaw("---- app started ----");
+    NSSetUncaughtExceptionHandler(&NDException);
+    int sigs[] = {SIGABRT, SIGSEGV, SIGBUS, SIGILL, SIGTRAP, SIGFPE};
+    for (int i = 0; i < 6; i++) signal(sigs[i], NDSignal);
+}
+
 + (instancetype)shared {
     static NDDiscord *s; static dispatch_once_t once;
     dispatch_once(&once, ^{ s = [NDDiscord new]; });
@@ -29,6 +73,7 @@ static NSString *ND(const std::string &s) { return [NSString stringWithUTF8Strin
 }
 
 - (void)emit:(NSString *)status {
+    NDLogRaw([@"status: " stringByAppendingString:status].UTF8String);
     void (^cb)(NSString *) = self.onStatus;
     if (cb) dispatch_async(dispatch_get_main_queue(), ^{ cb(status); });
 }
@@ -45,8 +90,9 @@ static NSString *ND(const std::string &s) { return [NSString stringWithUTF8Strin
     _client->SetApplicationId(_appId);
     __weak NDDiscord *weakSelf = self;
     _client->AddLogCallback([](std::string message, discordpp::LoggingSeverity severity) {
-        NSLog(@"[Discord] %s", message.c_str());
-    }, discordpp::LoggingSeverity::Warning);
+        std::string line = "sdk: " + message;
+        NDLogRaw(line.c_str());
+    }, discordpp::LoggingSeverity::Info);
     _client->SetStatusChangedCallback([weakSelf](discordpp::Client::Status status, discordpp::Client::Error error, int32_t detail) {
         NDDiscord *me = weakSelf; if (!me) return;
         if (status == discordpp::Client::Status::Ready) [me emit:@"ready"];
@@ -63,6 +109,7 @@ static NSString *ND(const std::string &s) { return [NSString stringWithUTF8Strin
 }
 
 - (void)handleTokens:(discordpp::ClientResult const &)result access:(std::string const &)access refresh:(std::string const &)refresh expiresIn:(int32_t)expiresIn {
+    NDLogRaw("step: token reply");
     if (!result.Successful()) { [self emit:[@"error: " stringByAppendingString:ND(result.Error())]]; return; }
     NSString *a = ND(access), *r = ND(refresh);
     void (^cb)(NSString *, NSString *, NSInteger) = self.onTokens;
@@ -82,7 +129,9 @@ static NSString *ND(const std::string &s) { return [NSString stringWithUTF8Strin
     [self emit:@"connecting"];
     _client->Authorize(args, [weakSelf, client, appId, verifier](discordpp::ClientResult result, std::string code, std::string redirectUri) {
         NDDiscord *me = weakSelf; if (!me) return;
+        NDLogRaw("step: authorize finished");
         if (!result.Successful()) { [me emit:[@"error: " stringByAppendingString:ND(result.Error())]]; return; }
+        NDLogRaw("step: exchanging code for token");
         client->GetToken(appId, code, verifier.Verifier(), redirectUri,
             [weakSelf](discordpp::ClientResult r, std::string access, std::string refresh, discordpp::AuthorizationTokenType, int32_t expiresIn, std::string) {
                 [weakSelf handleTokens:r access:access refresh:refresh expiresIn:expiresIn];
@@ -104,8 +153,9 @@ static NSString *ND(const std::string &s) { return [NSString stringWithUTF8Strin
     auto client = _client;
     __weak NDDiscord *weakSelf = self;
     _client->UpdateToken(discordpp::AuthorizationTokenType::Bearer, std::string(accessToken.UTF8String), [weakSelf, client](discordpp::ClientResult result) {
+        NDLogRaw("step: token set");
         if (!result.Successful()) { [weakSelf emit:[@"error: " stringByAppendingString:ND(result.Error())]]; return; }
-        if (client->GetStatus() == discordpp::Client::Status::Disconnected) client->Connect();
+        if (client->GetStatus() == discordpp::Client::Status::Disconnected) { NDLogRaw("step: connecting"); client->Connect(); }
     });
 }
 
@@ -129,6 +179,7 @@ static NSString *ND(const std::string &s) { return [NSString stringWithUTF8Strin
         if (end > start) ts.SetEnd((uint64_t)end);
         activity.SetTimestamps(ts);
     }
+    NDLogRaw("step: sending presence");
     __weak NDDiscord *weakSelf = self;
     NSString *d = [details copy], *s = [state copy], *li = [largeImage copy], *lt = [largeText copy];
     BOOL triedListening = _useListening;

@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 
 /// Settings shared by the web features and the native screens.
 enum AppSettings {
@@ -105,9 +106,35 @@ struct DiscordSection: View {
                 Button("Link Discord account") { discord.link() }.disabled(!discord.available)
             }
             HStack { Text("Status"); Spacer(); Text(discord.status).foregroundColor(.secondary).lineLimit(2).multilineTextAlignment(.trailing) }
+            NavigationLink("Discord log") { DiscordLogView() }
             if discord.linked {
                 HStack { Text("Last update"); Spacer(); Text(discord.lastUpdate).foregroundColor(.secondary).lineLimit(3).multilineTextAlignment(.trailing) }
             }
+        }
+    }
+}
+
+/// What Discord's SDK did, step by step, including the last crash. Copy it to send for help.
+struct DiscordLogView: View {
+    @State private var text = ""
+    @State private var copied = false
+    var body: some View {
+        ScrollView {
+            Text(text.isEmpty ? "Nothing logged yet." : text)
+                .font(.system(.caption2, design: .monospaced))
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+        }
+        .navigationTitle("Discord log")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button(copied ? "Copied" : "Copy") { UIPasteboard.general.string = text; copied = true }
+            }
+        }
+        .onAppear {
+            let all = (try? String(contentsOfFile: NDDiscord.logPath(), encoding: .utf8)) ?? ""
+            text = String(all.suffix(60_000))
         }
     }
 }
