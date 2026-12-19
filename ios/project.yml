@@ -60,6 +60,9 @@ targets:
         SWIFT_OBJC_BRIDGING_HEADER: Sources/Bridging-Header.h
         CLANG_CXX_LANGUAGE_STANDARD: c++17
         CLANG_ENABLE_OBJC_ARC: "YES"
+        # Discord's SDK loads Swift's CoreMedia library from the system (/usr/lib/swift); without this
+        # search path the app can't find it and closes as soon as it opens.
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) /usr/lib/swift @executable_path/Frameworks"
         CODE_SIGNING_ALLOWED: "NO"
         CODE_SIGNING_REQUIRED: "NO"
         CODE_SIGN_IDENTITY: ""
