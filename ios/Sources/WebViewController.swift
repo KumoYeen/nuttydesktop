@@ -59,6 +59,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             start = url
         }
         webView.load(URLRequest(url: start))
+        NowPlaying.shared.start(webView: webView)
 
         NotificationCenter.default.addObserver(self, selector: #selector(willEnterForeground),
                                                name: UIApplication.willEnterForegroundNotification, object: nil)
@@ -88,13 +89,18 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             if(e.textContent!==window.__ndCss)e.textContent=window.__ndCss;
           }
           window.__ndSetCss=function(c){window.__ndCss=c;put();};
+          // remember the site's audio booster so the lock screen's play button can wake it (nd.js)
+          try{var AC=window.AudioContext||window.webkitAudioContext,P=AC&&AC.prototype;
+            if(P&&P.createMediaElementSource&&!P.__ndHook){var orig=P.createMediaElementSource;P.__ndHook=1;
+              P.createMediaElementSource=function(){(window.__ndCtxs=window.__ndCtxs||[]).push(this);return orig.apply(this,arguments);};}}catch(e){}
           put();
           document.addEventListener('DOMContentLoaded',put);
           setInterval(function(){if(!document.getElementById('nd-user-css'))put();},1000);
           window.ndApp={
             menu:function(){window.webkit.messageHandlers.nd.postMessage({action:'settings'});},
             action:function(n){window.webkit.messageHandlers.nd.postMessage({action:String(n)});},
-            bottom:function(c){window.webkit.messageHandlers.nd.postMessage({action:'bottom',color:String(c)});}
+            bottom:function(c){window.webkit.messageHandlers.nd.postMessage({action:'bottom',color:String(c)});},
+            now:function(s){var m={};for(var k in s)m[k]=s[k];m.action='now';window.webkit.messageHandlers.nd.postMessage(m);}
           };
         })();
         """
@@ -119,6 +125,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
                 UIView.animate(withDuration: 0.2) { self.view.backgroundColor = color }
             }
         case "updates": checkForUpdates(manual: true)
+        case "now": NowPlaying.shared.update(body)
         default: showSettings()
         }
     }
@@ -222,6 +229,11 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         if let url = webView.url, Self.isSite(url), !url.path.contains("login"), !url.path.contains("signup") {
             UserDefaults.standard.set(url.absoluteString, forKey: Self.lastURLKey)
         }
+    }
+
+    /// iOS can end the page's process while the phone is locked; load it again instead of showing a blank screen.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        if let url = webView.url, Self.isSite(url) { webView.load(URLRequest(url: url)) } else { webView.load(URLRequest(url: Self.site)) }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
