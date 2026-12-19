@@ -67,6 +67,8 @@ targets:
         # Discord's SDK loads Swift's CoreMedia library from the system (/usr/lib/swift); without this
         # search path the app can't find it and closes as soon as it opens.
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) /usr/lib/swift @executable_path/Frameworks"
+        # Siri shortcuts (App Intents) exist from iOS 16; weak-linked so the app still opens on iOS 15.
+        OTHER_LDFLAGS: "$(inherited) -weak_framework AppIntents"
         CODE_SIGNING_ALLOWED: "NO"
         CODE_SIGNING_REQUIRED: "NO"
         CODE_SIGN_IDENTITY: ""

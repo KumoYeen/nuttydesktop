@@ -74,9 +74,36 @@ final class NowPlaying {
         }
     }
 
+    /// Siri asked for a book (or, with no href, whatever was last playing). The app may still be
+    /// starting, so this keeps trying until the page has opened the book and started it.
+    private var siriToken = 0
+    func siriPlay(href: String, title: String) {
+        siriToken += 1
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .spokenAudio, options: [])
+        try? session.setActive(true)
+        siriTry(href: href, title: title, token: siriToken, attempt: 0)
+    }
+
+    private func siriTry(href: String, title: String, token: Int, attempt: Int) {
+        guard token == siriToken, attempt < 30 else { return }
+        let again = { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.siriTry(href: href, title: title, token: token, attempt: attempt + 1) }
+        }
+        guard let web = webView else { again(); return }
+        let js = "(window.__nd&&window.__nd.siriPlay)?window.__nd.siriPlay(\(jsonString(href)),\(jsonString(title))):false"
+        web.evaluateJavaScript(js) { result, _ in
+            if (result as? Bool) == true { return }
+            again()
+        }
+    }
+
     /// State reported by the page (see `nowPost` in nd.js).
     func update(_ body: [String: Any]) {
         DiscordStatus.shared.update(body)
+        if (body["has"] as? Bool) == true, let href = body["href"] as? String, !href.isEmpty {
+            RecentBooks.shared.saw(title: (body["book"] as? String) ?? "", href: href)
+        }
         guard (body["has"] as? Bool) == true else {
             playing = false
             info = [:]

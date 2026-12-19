@@ -1,9 +1,9 @@
 {
-  "version": "1.6.11",
-  "bundle": "app-1.6.11.bundle",
-  "sha256": "58e20c845a803821b024e838774908225121ece38ed165f69c13334dd3f188a4",
+  "version": "1.6.12",
+  "bundle": "app-1.6.12.bundle",
+  "sha256": "dd303cbd344a446dc7ac7fec8ecd58ec58bb3905291cabf17a0e87bb24eb2273",
   "minBoot": 1,
-  "notes": "iPhone: linking Discord no longer closes the app.",
+  "notes": "iPhone: Siri. Say “Hey Siri, play <book> in Nutty” or “Hey Siri, resume Nutty”.",
   "date": "2026-12-19",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }

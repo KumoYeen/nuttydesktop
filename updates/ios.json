@@ -1,22 +1,22 @@
 {
-  "version": "1.6.11",
+  "version": "1.6.12",
   "files": [
     {
       "name": "nd.js",
-      "path": "ios/1.6.11/nd.js",
-      "sha256": "70658986c8e4b215dd0513aff1e0302b63372d8915686890f4b05c57b6c78182"
+      "path": "ios/1.6.12/nd.js",
+      "sha256": "f6885250dbc988afcf91cf0970ebd6514d6471667e899c61e3964ce676e9b2b0"
     },
     {
       "name": "nd.css",
-      "path": "ios/1.6.11/nd.css",
+      "path": "ios/1.6.12/nd.css",
       "sha256": "3e3e68d0ee4ed75cd13877e2f4122d289ceb57136c7e70716e66811c815cc1cc"
     },
     {
       "name": "spotify-style.css",
-      "path": "ios/1.6.11/spotify-style.css",
+      "path": "ios/1.6.12/spotify-style.css",
       "sha256": "c0aa4e7f6b53363ef71e6d00fe589510d648b352e954e53aea86270387727963"
     }
   ],
-  "notes": "iPhone: linking Discord no longer closes the app.",
+  "notes": "iPhone: Siri. Say “Hey Siri, play <book> in Nutty” or “Hey Siri, resume Nutty”.",
   "date": "2026-12-19"
 }

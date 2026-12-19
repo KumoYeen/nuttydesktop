@@ -1,4 +1,4 @@
-window.__ndFeat="1.6.10";
+window.__ndFeat="1.6.12";
 // Nutty Audiobooks desktop/iOS page features. Shared by the Electron app (core/main.js) and the iOS app.
 // Runs inside nutty-audiobooks.app pages. Returns {h,sx} for the desktop title-bar code.
 (()=>{
@@ -468,13 +468,34 @@ if(ND_IOS){
     if(cmd==='skip')a.currentTime=Math.max(0,Math.min(d||1e9,(a.currentTime||0)+(+arg||0)));
     else if(cmd==='seek')a.currentTime=Math.max(0,Math.min(d||1e9,+arg||0));
     setTimeout(()=>nowPost(true),300);return true};
+  // Siri ("Play <book> in Nutty", "Resume Nutty"): the app calls this until it returns true
+  const pathOf=h=>{try{return new URL(h,location.href).pathname.replace(/\/+$/,'')}catch(e){return ''}};
+  const barHref=()=>{const e=document.querySelector('.nk-bar__title');const h=e&&e.getAttribute('href');try{return h?new URL(h,location.href).href:''}catch(x){return ''}};
+  const normT=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const resumeBtn=()=>{const m=document.querySelector('main')||document.body;
+    const ok=b=>b.getClientRects().length&&!b.disabled&&!b.closest('.nk-bar,.nk-fp,.nk-np,#nd-pop,nav,header');
+    const lbl=b=>((b.getAttribute('aria-label')||'')+' '+(b.textContent||'')).trim();
+    const all=[...m.querySelectorAll('button,a[role=button]')].filter(ok);
+    return all.find(b=>/^(resume|continue)/i.test(lbl(b)))||all.find(b=>/^(play|listen|start)/i.test(lbl(b)))||null};
+  let siriAt=0;
+  W.__nd.siriPlay=(href,title)=>{if(!live())return false;
+    const want=href?pathOf(href):'',cur=pathOf(barHref()),a=ndAudio(),n=nowInfo();
+    const same=!href||(want&&cur===want)||(title&&n&&normT(n.book)===normT(title));
+    if(same&&(a||!href))return W.__nd.remote('play');
+    if(!want)return false;
+    if(pathOf(location.href)!==want){if(Date.now()-siriAt>6000){siriAt=Date.now();location.href=new URL(href,location.href).href}return 'nav'}
+    const b=resumeBtn();if(!b)return false;
+    if(Date.now()-siriAt<2500)return 'wait';
+    siriAt=Date.now();wakeBoost();b.click();
+    setTimeout(()=>{const x=ndAudio();if(x&&x.paused)W.__nd.remote('play')},1800);
+    return 'clicked'};
   let last='',lastAt=0;
   function nowPost(force){if(!live()||!window.ndApp||typeof window.ndApp.now!=='function')return;
     const n=nowInfo();let st;
     if(!n||!n.src)st={has:false};
     else{const art=(()=>{try{return n.art&&n.art.length<2000?new URL(n.art,location.href).href:''}catch(e){return ''}})();
-      st={has:true,playing:n.playing,title:n.chapter||n.part||n.book,book:n.book,artist:n.chapter&&n.part!==n.book?n.part:'Nutty Audiobooks',t:n.t,d:n.d,cs:n.cs,ce:n.ce,rate:n.rate,art:art}}
-    const key=st.has?[st.playing,st.title,st.book,st.rate,Math.round(st.d),st.art].join('|'):'none';
+      st={has:true,playing:n.playing,title:n.chapter||n.part||n.book,book:n.book,artist:n.chapter&&n.part!==n.book?n.part:'Nutty Audiobooks',t:n.t,d:n.d,cs:n.cs,ce:n.ce,rate:n.rate,art:art,href:barHref()}}
+    const key=st.has?[st.playing,st.title,st.book,st.rate,Math.round(st.d),st.art,st.href].join('|'):'none';
     if(!force&&key===last&&Date.now()-lastAt<15000)return;
     last=key;lastAt=Date.now();try{window.ndApp.now(st)}catch(e){}}
   W.__nd.nowPost=nowPost;
@@ -487,7 +508,7 @@ if(ND_IOS){
 }
 // ---------- app notifications inside Nutty's own notifications panel and /notifications page ----------
 // What's new, by version (shown once when the app updates).
-const ND_NOTES={'1.6.10':'iPhone: fixes the app closing after you link Discord.','1.6.9':'iPhone: the app’s settings (Discord status, sleep timer, stats) are now at the top of the Account tab.','1.6.8':'iPhone and iPad: the word-by-word highlight now shows in the full-screen player, and the app’s settings are on the Account tab.','1.6.7':'iPhone and iPad: read-along highlights each word as it’s read, and the lock screen, Control Center and headphone buttons can start a book again after it’s been paused for a while.','1.6.6':'Closing the window now keeps the app running in the tray (Quit is in the tray menu). You can also have it start with your computer, straight into the tray.','1.6.5':'Updates that only change how the app looks and works inside the window now apply while you listen, without restarting.','1.6.4':'App notifications (updates, sleep timer) now show up here, in Nutty’s own notifications, instead of popping up on your desktop.'};
+const ND_NOTES={'1.6.12':'iPhone: Siri. Say “Hey Siri, play <book> in Nutty” or “Hey Siri, resume Nutty”.','1.6.11':'iPhone: linking Discord no longer closes the app.','1.6.10':'iPhone: fixes the app closing after you link Discord.','1.6.9':'iPhone: the app’s settings (Discord status, sleep timer, stats) are now at the top of the Account tab.','1.6.8':'iPhone and iPad: the word-by-word highlight now shows in the full-screen player, and the app’s settings are on the Account tab.','1.6.7':'iPhone and iPad: read-along highlights each word as it’s read, and the lock screen, Control Center and headphone buttons can start a book again after it’s been paused for a while.','1.6.6':'Closing the window now keeps the app running in the tray (Quit is in the tray menu). You can also have it start with your computer, straight into the tray.','1.6.5':'Updates that only change how the app looks and works inside the window now apply while you listen, without restarting.','1.6.4':'App notifications (updates, sleep timer) now show up here, in Nutty’s own notifications, instead of popping up on your desktop.'};
 const vcmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d<0?-1:1}return 0};
 const ago=t=>{const s=Math.max(0,(Date.now()-t)/1000);if(s<60)return 'Just now';if(s<3600)return Math.floor(s/60)+'m ago';if(s<86400)return Math.floor(s/3600)+'h ago';return Math.floor(s/86400)+'d ago'};
 if(W.__nd.notesGen!==GEN){W.__nd.notesGen=GEN;const KEY='nd:notes';
