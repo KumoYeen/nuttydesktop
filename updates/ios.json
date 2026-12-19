@@ -1,22 +1,22 @@
 {
-  "version": "1.6.8",
+  "version": "1.6.9",
   "files": [
     {
       "name": "nd.js",
-      "path": "ios/1.6.8/nd.js",
-      "sha256": "467e9b4a1ec98213b7824f849a0042394fc78922ba7cf4bade891c7cbf08f45e"
+      "path": "ios/1.6.9/nd.js",
+      "sha256": "b13758bab766548e68a9ecac07d77c9c5f91762ab5237376e7106cd986db049e"
     },
     {
       "name": "nd.css",
-      "path": "ios/1.6.8/nd.css",
-      "sha256": "9acbb6ac96220c9f74104cfa13247ca3037987c906cde972c3a9b3c8c9d7dd5e"
+      "path": "ios/1.6.9/nd.css",
+      "sha256": "3e3e68d0ee4ed75cd13877e2f4122d289ceb57136c7e70716e66811c815cc1cc"
     },
     {
       "name": "spotify-style.css",
-      "path": "ios/1.6.8/spotify-style.css",
+      "path": "ios/1.6.9/spotify-style.css",
       "sha256": "c0aa4e7f6b53363ef71e6d00fe589510d648b352e954e53aea86270387727963"
     }
   ],
-  "notes": "iPhone and iPad: the word-by-word highlight now shows in the full-screen player.",
+  "notes": "iPhone: the app's settings (Discord status, sleep timer, stats) are now at the top of the Account tab.",
   "date": "2026-12-19"
 }

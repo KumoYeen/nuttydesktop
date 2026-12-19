@@ -50,7 +50,7 @@ html::-webkit-scrollbar{display:none !important;width:0 !important}
 .nd-wbw-active .nk-ra__line[data-active]{color:rgba(255,255,255,.42) !important}
 ::highlight(nd-spoken){color:#fff}
 ::highlight(nd-word){color:#fff;background-color:rgba(255,255,255,.16)}
-#nd-wbw-box{position:fixed;left:0;top:0;display:none;pointer-events:none;z-index:2147482990;border-radius:6px;background:rgba(255,255,255,.2);box-shadow:0 0 0 1px rgba(255,255,255,.08)}
+#nd-wbw-box{position:fixed;left:0;top:0;display:none;pointer-events:none;z-index:2147483600 !important;border-radius:6px;background:rgba(255,255,255,.2);box-shadow:0 0 0 1px rgba(255,255,255,.08)}
 /* the top bar and everything it opens (account menu, notifications, search) stay above the app's additions */
 .nk-topbar{z-index:125 !important}
 .nk-menu,.nk-notepop,.nk-search-panel,.nk-sheet,[role=dialog],[role=menu],[role=listbox],[aria-modal=true]{z-index:2147483000 !important}
@@ -184,3 +184,10 @@ html::-webkit-scrollbar{display:none !important;width:0 !important}
 .nk-notepop__body:has(.nd-app-list) .nk-notepop__empty{display:none}
 #nd-bell-badge{position:absolute;top:3px;right:3px;z-index:2;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:var(--ink-0,#fff);color:var(--paper-0,#000);font-size:10px;font-weight:700;line-height:16px;text-align:center;pointer-events:none;font-variant-numeric:tabular-nums}
 #nd-bell-badge.nd-alt{top:auto;bottom:3px}
+
+/* iPhone: the app's own settings card at the top of the Account tab */
+#nd-app-card{margin:12px 16px 16px;padding:6px;border-radius:14px;background:var(--paper-2,#161616);border:1px solid var(--rule-edge,#2a2a2a)}
+#nd-app-card .nd-app-card-head{padding:8px 12px 4px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3,#808080)}
+#nd-app-card .nd-app-card-row{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:48px;padding:10px 12px;border:0;border-radius:10px;background:none;color:var(--ink-0,#fafafa);font-size:16px;text-align:left}
+#nd-app-card .nd-app-card-row:active{background:var(--press-fill,#ffffff1a)}
+#nd-app-card .nd-app-card-row small{color:var(--ink-3,#808080);font-size:12px}

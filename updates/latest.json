@@ -1,9 +1,9 @@
 {
-  "version": "1.6.8",
-  "bundle": "app-1.6.8.bundle",
-  "sha256": "ab7a539c92a27251150c21814e37d71bcb538e72967b8b081635f0d578b76434",
+  "version": "1.6.9",
+  "bundle": "app-1.6.9.bundle",
+  "sha256": "c9899772af3e7ac1e1d2cc6bd11561bfc7632a541374b6aec06d142cba4c9a58",
   "minBoot": 1,
-  "notes": "iPhone and iPad: the word-by-word highlight now shows in the full-screen player.",
+  "notes": "iPhone: the app's settings (Discord status, sleep timer, stats) are now at the top of the Account tab.",
   "date": "2026-12-19",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }
