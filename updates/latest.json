@@ -1,9 +1,9 @@
 {
-  "version": "1.6.9",
-  "bundle": "app-1.6.9.bundle",
-  "sha256": "c9899772af3e7ac1e1d2cc6bd11561bfc7632a541374b6aec06d142cba4c9a58",
+  "version": "1.6.10",
+  "bundle": "app-1.6.10.bundle",
+  "sha256": "caba2323a763f328cf94d58dadf313c57111d806ba4895445e07d8ef6702b678",
   "minBoot": 1,
-  "notes": "iPhone: the app's settings (Discord status, sleep timer, stats) are now at the top of the Account tab.",
+  "notes": "iPhone: fixes the app closing after you link Discord.",
   "date": "2026-12-19",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }

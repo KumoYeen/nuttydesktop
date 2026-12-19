@@ -30,6 +30,10 @@ targets:
           - CFBundleURLName: discord-auth
             CFBundleURLSchemes: [discord-$(DISCORD_APP_ID)]
         LSApplicationQueriesSchemes: [discord]
+        # Discord's SDK contains voice chat code that checks the microphone when it connects; iOS closes an
+        # app that does that without saying why. The app itself never records anything.
+        NSMicrophoneUsageDescription: "Discord's SDK asks for this when it connects. Nutty never records you, so you can say no."
+        NSCameraUsageDescription: "Discord's SDK may ask for this. Nutty never uses the camera, so you can say no."
         LSRequiresIPhoneOS: true
         ITSAppUsesNonExemptEncryption: false
         UIBackgroundModes: [audio]

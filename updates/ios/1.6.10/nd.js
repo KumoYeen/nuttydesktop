@@ -1,4 +1,4 @@
-window.__ndFeat="1.6.8";
+window.__ndFeat="1.6.10";
 // Nutty Audiobooks desktop/iOS page features. Shared by the Electron app (core/main.js) and the iOS app.
 // Runs inside nutty-audiobooks.app pages. Returns {h,sx} for the desktop title-bar code.
 (()=>{
@@ -10,7 +10,7 @@ const GEN=String(window.__ndCodeVer||window.__ndFeat||'0');const NEWGEN=W.__nd.g
 const live=()=>W.__nd.gen===GEN;
 const on=(t,type,fn,o)=>{if(t)t.addEventListener(type,function(e){if(!live())return;return fn.call(this,e)},o)};
 if(NEWGEN&&HADGEN){try{
-  for(const x of document.querySelectorAll('#nd-acct,#nd-bar-tools,#nd-bell-badge,#nd-find,#nd-menu,#nd-modal,#nd-np-grip,#nd-np-tools,#nd-pop,#nd-ra-btn,#nd-find-btn,#nd-sb,#nd-side,#nd-strip,#nd-toast,#nd-wbw-box,.nd-app-note,.nd-app-list'))x.remove();
+  for(const x of document.querySelectorAll('#nd-acct,#nd-app-card,#nd-bar-tools,#nd-bell-badge,#nd-find,#nd-menu,#nd-modal,#nd-np-grip,#nd-np-tools,#nd-pop,#nd-ra-btn,#nd-find-btn,#nd-sb,#nd-side,#nd-strip,#nd-toast,#nd-wbw-box,.nd-app-note,.nd-app-list'))x.remove();
   if(window.CSS&&CSS.highlights)['nd-spoken','nd-word','nd-find','nd-find-cur'].forEach(k=>CSS.highlights.delete(k));
   W.__nd.sideKey='';W.__nd.wbwKey='';W.__nd.popList=null;W.__nd.pageList=null}catch(e){}}
 const gap=()=>{const o=navigator.windowControlsOverlay;if(o&&o.visible){const r=o.getTitlebarAreaRect();return Math.max(0,innerWidth-(r.x+r.width))}return (window.__ndGapFallback||0)};
@@ -487,7 +487,7 @@ if(ND_IOS){
 }
 // ---------- app notifications inside Nutty's own notifications panel and /notifications page ----------
 // What's new, by version (shown once when the app updates).
-const ND_NOTES={'1.6.8':'iPhone and iPad: the word-by-word highlight now shows in the full-screen player.','1.6.7':'iPhone and iPad: read-along highlights each word as it’s read, and the lock screen, Control Center and headphone buttons can start a book again after it’s been paused for a while.','1.6.6':'Closing the window now keeps the app running in the tray (Quit is in the tray menu). You can also have it start with your computer, straight into the tray.','1.6.5':'Updates that only change how the app looks and works inside the window now apply while you listen, without restarting.','1.6.4':'App notifications (updates, sleep timer) now show up here, in Nutty’s own notifications, instead of popping up on your desktop.'};
+const ND_NOTES={'1.6.10':'iPhone: fixes the app closing after you link Discord.','1.6.9':'iPhone: the app’s settings (Discord status, sleep timer, stats) are now at the top of the Account tab.','1.6.8':'iPhone and iPad: the word-by-word highlight now shows in the full-screen player, and the app’s settings are on the Account tab.','1.6.7':'iPhone and iPad: read-along highlights each word as it’s read, and the lock screen, Control Center and headphone buttons can start a book again after it’s been paused for a while.','1.6.6':'Closing the window now keeps the app running in the tray (Quit is in the tray menu). You can also have it start with your computer, straight into the tray.','1.6.5':'Updates that only change how the app looks and works inside the window now apply while you listen, without restarting.','1.6.4':'App notifications (updates, sleep timer) now show up here, in Nutty’s own notifications, instead of popping up on your desktop.'};
 const vcmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d<0?-1:1}return 0};
 const ago=t=>{const s=Math.max(0,(Date.now()-t)/1000);if(s<60)return 'Just now';if(s<3600)return Math.floor(s/60)+'m ago';if(s<86400)return Math.floor(s/3600)+'h ago';return Math.floor(s/86400)+'d ago'};
 if(W.__nd.notesGen!==GEN){W.__nd.notesGen=GEN;const KEY='nd:notes';
@@ -547,6 +547,22 @@ function checkVersionNote(){const v=(ND_IOS&&window.__ndFeat)||W.__nd.appVersion
   for(const n of W.__nd.notes.list())if(n.id==='update-ready'&&n.ver&&vcmp(n.ver,v)<=0)W.__nd.notes.remove(n.id);
   if((last&&vcmp(v,last)>0)||(!last&&ND_NOTES[v]))W.__nd.notes.add({id:'updated-'+v,ver:v,title:(ND_IOS?'Nutty app':'Desktop app')+' updated to '+v,text:(ND_NOTES[v]||'You’re on the latest version.')+(hot?' Applied in the background, no restart needed.':'')})}
 // app settings live in the profile-picture dropdown
+// iPhone layout has no account dropdown: put the app's settings on the Account tab instead
+function ensureAppCard(){if(!ND_IOS)return;let card=document.getElementById('nd-app-card');
+  if(!/^\/(account|settings|profile)/.test(location.pathname)){if(card)card.remove();return}
+  const main=document.querySelector('main')||document.querySelector('.nk-main,[role=main]');if(!main)return;
+  if(card&&main.contains(card))return;if(card)card.remove();
+  card=document.createElement('div');card.id='nd-app-card';
+  const head=document.createElement('div');head.className='nd-app-card-head';head.textContent='Nutty app'+(W.__nd.appVersion?' · v'+W.__nd.appVersion:'');card.appendChild(head);
+  const row=(label,sub,run)=>{const b=document.createElement('button');b.type='button';b.className='nd-app-card-row';
+    const l=document.createElement('span');l.textContent=label;b.appendChild(l);if(sub){const h=document.createElement('small');h.textContent=sub;b.appendChild(h)}
+    b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();try{run(b)}catch(_){}});card.appendChild(b)};
+  row('App settings','Discord status, themes, read-along',()=>window.ndApp&&window.ndApp.menu());
+  row('Sleep timer','',b=>{const r=b.getBoundingClientRect();W.__nd.sleep.menu(r)});
+  row('Listening stats','',()=>openStats());
+  row('Check for updates','',()=>window.ndApp&&window.ndApp.action('updates'));
+  if(document.body)card.style.fontFamily=getComputedStyle(document.body).fontFamily;
+  main.insertBefore(card,main.firstChild)}
 function ensureAcct(){const btn=document.querySelector('[aria-label="Account menu"]');
   if(!btn||btn.getAttribute('aria-expanded')!=='true')return;
   let menu=null;const cid=btn.getAttribute('aria-controls');if(cid)menu=document.getElementById(cid);
@@ -634,6 +650,7 @@ function apply(){
   if(ND_IOS){try{reportBottom()}catch(e){}}
   try{ensureGrip()}catch(e){}
   try{ensureAcct()}catch(e){}
+  try{ensureAppCard()}catch(e){}
   try{if(wbwOn&&document.querySelector('.nk-ra__lines'))wbwStart()}catch(e){}
   try{ensureRa()}catch(e){}
   try{ensureFindBtn();placeFind()}catch(e){}
