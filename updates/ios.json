@@ -4,7 +4,7 @@
     {
       "name": "nd.js",
       "path": "ios/1.6.7/nd.js",
-      "sha256": "8f2b680a3d43016bec83095d91b21ed858fe2c040ac2fc5ed208860788bb9b3b"
+      "sha256": "307e8a212bac25973fb89b0762a5d5dc6784709a5958d492a9ad24f24119218a"
     },
     {
       "name": "nd.css",
@@ -17,6 +17,6 @@
       "sha256": "c0aa4e7f6b53363ef71e6d00fe589510d648b352e954e53aea86270387727963"
     }
   ],
-  "notes": "iPhone and iPad: word-by-word read-along highlight, and lock-screen / headphone play works again after a pause.",
+  "notes": "iPhone and iPad: word-by-word read-along highlight, lock-screen / headphone play works again after a pause, and Discord status.",
   "date": "2026-12-19"
 }

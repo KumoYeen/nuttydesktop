@@ -8,6 +8,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         AppSettings.registerDefaults()
+        DiscordStatus.shared.boot()
 
         // Keep audiobooks playing in the background and on the lock screen.
         let session = AVAudioSession.sharedInstance()

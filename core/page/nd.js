@@ -469,7 +469,7 @@ if(ND_IOS){
     const n=nowInfo();let st;
     if(!n||!n.src)st={has:false};
     else{const art=(()=>{try{return n.art&&n.art.length<2000?new URL(n.art,location.href).href:''}catch(e){return ''}})();
-      st={has:true,playing:n.playing,title:n.chapter||n.part||n.book,book:n.book,artist:n.chapter&&n.part!==n.book?n.part:'Nutty Audiobooks',t:n.t,d:n.d,rate:n.rate,art:art}}
+      st={has:true,playing:n.playing,title:n.chapter||n.part||n.book,book:n.book,artist:n.chapter&&n.part!==n.book?n.part:'Nutty Audiobooks',t:n.t,d:n.d,cs:n.cs,ce:n.ce,rate:n.rate,art:art}}
     const key=st.has?[st.playing,st.title,st.book,st.rate,Math.round(st.d),st.art].join('|'):'none';
     if(!force&&key===last&&Date.now()-lastAt<15000)return;
     last=key;lastAt=Date.now();try{window.ndApp.now(st)}catch(e){}}

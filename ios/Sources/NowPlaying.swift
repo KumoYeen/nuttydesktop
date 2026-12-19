@@ -76,6 +76,7 @@ final class NowPlaying {
 
     /// State reported by the page (see `nowPost` in nd.js).
     func update(_ body: [String: Any]) {
+        DiscordStatus.shared.update(body)
         guard (body["has"] as? Bool) == true else {
             playing = false
             info = [:]
