@@ -134,8 +134,9 @@ static NSString *ND(const std::string &s) { return [NSString stringWithUTF8Strin
     BOOL triedListening = _useListening;
     _client->UpdateRichPresence(std::move(activity), [weakSelf, d, s, li, lt, start, end, triedListening](discordpp::ClientResult result) {
         NDDiscord *me = weakSelf; if (!me) return;
-        if (result.Successful()) return;
+        if (result.Successful()) { [me emit:@"presence ok"]; return; }
         NSLog(@"[Discord] presence failed: %s", result.Error().c_str());
+        [me emit:[@"presence error: " stringByAppendingString:ND(result.Error())]];
         // If "Listening" isn't accepted for this app, fall back to the default activity type once.
         if (triedListening) {
             me->_useListening = NO;

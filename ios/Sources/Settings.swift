@@ -105,6 +105,9 @@ struct DiscordSection: View {
                 Button("Link Discord account") { discord.link() }.disabled(!discord.available)
             }
             HStack { Text("Status"); Spacer(); Text(discord.status).foregroundColor(.secondary).lineLimit(2).multilineTextAlignment(.trailing) }
+            if discord.linked {
+                HStack { Text("Last update"); Spacer(); Text(discord.lastUpdate).foregroundColor(.secondary).lineLimit(3).multilineTextAlignment(.trailing) }
+            }
         }
     }
 }

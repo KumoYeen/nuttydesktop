@@ -124,6 +124,9 @@ function wbwPaintBox(range,line){const b=wbwBox();const rs=range?[...range.getCl
   const box=scrollBoxOf(line),v=box?box.getBoundingClientRect():{top:0,bottom:innerHeight};
   const r=rs[0],top=Math.max(0,v.top),bot=Math.min(innerHeight,v.bottom);
   if(r.bottom<top+2||r.top>bot-2){b.style.display='none';return}
+  // sits above the full-screen player (a dialog), so hide it whenever something else covers the word (menus, sheets)
+  const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+  if(!hit||(hit!==line&&!line.contains(hit))){b.style.display='none';return}
   b.style.display='block';b.style.width=Math.round(r.width+8)+'px';b.style.height=Math.round(r.height+2)+'px';
   b.style.transform='translate('+Math.round(r.left-4)+'px,'+Math.round(r.top-1)+'px)'}
 function wbwTick(){
@@ -483,7 +486,7 @@ if(ND_IOS){
 }
 // ---------- app notifications inside Nutty's own notifications panel and /notifications page ----------
 // What's new, by version (shown once when the app updates).
-const ND_NOTES={'1.6.7':'iPhone and iPad: read-along highlights each word as it’s read, and the lock screen, Control Center and headphone buttons can start a book again after it’s been paused for a while.','1.6.6':'Closing the window now keeps the app running in the tray (Quit is in the tray menu). You can also have it start with your computer, straight into the tray.','1.6.5':'Updates that only change how the app looks and works inside the window now apply while you listen, without restarting.','1.6.4':'App notifications (updates, sleep timer) now show up here, in Nutty’s own notifications, instead of popping up on your desktop.'};
+const ND_NOTES={'1.6.8':'iPhone and iPad: the word-by-word highlight now shows in the full-screen player.','1.6.7':'iPhone and iPad: read-along highlights each word as it’s read, and the lock screen, Control Center and headphone buttons can start a book again after it’s been paused for a while.','1.6.6':'Closing the window now keeps the app running in the tray (Quit is in the tray menu). You can also have it start with your computer, straight into the tray.','1.6.5':'Updates that only change how the app looks and works inside the window now apply while you listen, without restarting.','1.6.4':'App notifications (updates, sleep timer) now show up here, in Nutty’s own notifications, instead of popping up on your desktop.'};
 const vcmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d<0?-1:1}return 0};
 const ago=t=>{const s=Math.max(0,(Date.now()-t)/1000);if(s<60)return 'Just now';if(s<3600)return Math.floor(s/60)+'m ago';if(s<86400)return Math.floor(s/3600)+'h ago';return Math.floor(s/86400)+'d ago'};
 if(W.__nd.notesGen!==GEN){W.__nd.notesGen=GEN;const KEY='nd:notes';

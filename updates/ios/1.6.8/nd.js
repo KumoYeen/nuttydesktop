@@ -1,4 +1,4 @@
-window.__ndFeat="1.6.6";
+window.__ndFeat="1.6.8";
 // Nutty Audiobooks desktop/iOS page features. Shared by the Electron app (core/main.js) and the iOS app.
 // Runs inside nutty-audiobooks.app pages. Returns {h,sx} for the desktop title-bar code.
 (()=>{
@@ -10,7 +10,7 @@ const GEN=String(window.__ndCodeVer||window.__ndFeat||'0');const NEWGEN=W.__nd.g
 const live=()=>W.__nd.gen===GEN;
 const on=(t,type,fn,o)=>{if(t)t.addEventListener(type,function(e){if(!live())return;return fn.call(this,e)},o)};
 if(NEWGEN&&HADGEN){try{
-  for(const x of document.querySelectorAll('#nd-acct,#nd-bar-tools,#nd-bell-badge,#nd-find,#nd-menu,#nd-modal,#nd-np-grip,#nd-np-tools,#nd-pop,#nd-ra-btn,#nd-find-btn,#nd-sb,#nd-side,#nd-strip,#nd-toast,.nd-app-note,.nd-app-list'))x.remove();
+  for(const x of document.querySelectorAll('#nd-acct,#nd-bar-tools,#nd-bell-badge,#nd-find,#nd-menu,#nd-modal,#nd-np-grip,#nd-np-tools,#nd-pop,#nd-ra-btn,#nd-find-btn,#nd-sb,#nd-side,#nd-strip,#nd-toast,#nd-wbw-box,.nd-app-note,.nd-app-list'))x.remove();
   if(window.CSS&&CSS.highlights)['nd-spoken','nd-word','nd-find','nd-find-cur'].forEach(k=>CSS.highlights.delete(k));
   W.__nd.sideKey='';W.__nd.wbwKey='';W.__nd.popList=null;W.__nd.pageList=null}catch(e){}}
 const gap=()=>{const o=navigator.windowControlsOverlay;if(o&&o.visible){const r=o.getTitlebarAreaRect();return Math.max(0,innerWidth-(r.x+r.width))}return (window.__ndGapFallback||0)};
@@ -101,7 +101,7 @@ function getCues(){const box=document.querySelector('.nk-ra__lines');if(!box)ret
   const k=Object.keys(box).find(x=>x.indexOf('__reactFiber$')===0);if(!k)return null;
   let f=box[k];for(let i=0;f&&i<40;i++,f=f.return){const p=f.memoizedProps;if(p&&Array.isArray(p.cues)&&p.cues.length&&typeof p.cues[0].start==='number')return p.cues}
   return null}
-function wbwClear(){try{CSS.highlights.delete('nd-spoken');CSS.highlights.delete('nd-word')}catch(e){}document.documentElement.classList.remove('nd-wbw-active');W.__nd.wbwKey=''}
+function wbwClear(){try{CSS.highlights.delete('nd-spoken');CSS.highlights.delete('nd-word')}catch(e){}const bx=document.getElementById('nd-wbw-box');if(bx)bx.style.display='none';document.documentElement.classList.remove('nd-wbw-active');W.__nd.wbwKey=''}
 const wordCache=new Map();
 function wordsOf(text){let w=wordCache.get(text);if(w)return w;w=[];let tot=0;const L=text.length;let i=0;
   while(i<L){while(i<L&&text.charCodeAt(i)<=32)i++;if(i>=L)break;const st=i;while(i<L&&text.charCodeAt(i)>32)i++;
@@ -115,8 +115,23 @@ function textRange(el,from,to){const r=document.createRange();const tw=document.
     if(set&&to<=pos+len){r.setEnd(n,Math.max(0,to-pos));return r}
     pos+=len}
   return set?r:null}
+// iOS: WebKit's CSS highlights don't paint reliably in the full-screen player (and aren't there before iOS 17.2),
+// so the word being read gets a box drawn over it instead. Redrawn every frame, so it follows scrolling.
+function wbwBox(){let b=document.getElementById('nd-wbw-box');
+  if(!b){b=document.createElement('div');b.id='nd-wbw-box';b.setAttribute('aria-hidden','true');document.documentElement.appendChild(b)}return b}
+function wbwPaintBox(range,line){const b=wbwBox();const rs=range?[...range.getClientRects()].filter(r=>r.width>0&&r.height>0):[];
+  const lr=line.getBoundingClientRect();
+  if(!rs.length||!lr.width){b.style.display='none';return}
+  const box=scrollBoxOf(line),v=box?box.getBoundingClientRect():{top:0,bottom:innerHeight};
+  const r=rs[0],top=Math.max(0,v.top),bot=Math.min(innerHeight,v.bottom);
+  if(r.bottom<top+2||r.top>bot-2){b.style.display='none';return}
+  // sits above the full-screen player (a dialog), so hide it whenever something else covers the word (menus, sheets)
+  const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+  if(!hit||(hit!==line&&!line.contains(hit))){b.style.display='none';return}
+  b.style.display='block';b.style.width=Math.round(r.width+8)+'px';b.style.height=Math.round(r.height+2)+'px';
+  b.style.transform='translate('+Math.round(r.left-4)+'px,'+Math.round(r.top-1)+'px)'}
 function wbwTick(){
-  if(!wbwOn||!window.CSS||!CSS.highlights){wbwClear();return}
+  if(!wbwOn||(!ND_IOS&&(!window.CSS||!CSS.highlights))){wbwClear();return}
   const a=document.querySelector('audio');const line=document.querySelector('.nk-ra__line[data-active]');
   if(!a||!line){wbwClear();return}
   const cues=getCues();if(!cues){wbwClear();return}
@@ -127,6 +142,7 @@ function wbwTick(){
   const ws=wordsOf(text);if(!ws.length){wbwClear();return}
   const frac=Math.max(0,Math.min(1,(t-cue.start)/(cue.end-cue.start)));const target=frac*ws.total;
   let k=0;while(k<ws.length-1&&ws[k].b<=target)k++;
+  if(ND_IOS){wbwPaintBox(textRange(line,ws[k].s,ws[k].e),line);return}
   const key=cue.start+'|'+k;if(W.__nd.wbwKey===key&&line===W.__nd.wbwLine)return;
   W.__nd.wbwKey=key;W.__nd.wbwLine=line;
   const spoken=k>0?textRange(line,0,ws[k].s):null,word=textRange(line,ws[k].s,ws[k].e);
@@ -438,9 +454,40 @@ W.__nd.nowState=()=>{const n=nowInfo();if(!n)return {has:false};
   return {wbw:wbwOn,cueS:cueS,cueE:cueE,has:true,book:n.book,part:n.part,chapter:n.chapter,t:n.t,d:n.d,cs:n.cs,ce:n.ce,hasMarks:n.hasMarks,playing:n.playing,rate:n.rate,art:(()=>{try{return n.art&&n.art.length<2000?new URL(n.art,location.href).href:''}catch(e){return ''}})(),
     line:ln?(ln.textContent||'').trim():'',next:nx?(nx.textContent||'').trim():'',sleep:W.__nd.sleep.state()}};
 W.__nd.openStats=openStats;W.__nd.openShortcuts=openShortcuts;
+// ---------- iOS: lock screen / Control Center / headphone controls (the app handles them, see NowPlaying.swift) ----------
+if(ND_IOS){
+  const wakeBoost=()=>{for(const c of (window.__ndCtxs||[])){try{if(c.state!=='running'&&c.state!=='closed')c.resume()}catch(e){}}};
+  const playBtn=want=>[...document.querySelectorAll('.nk-play')].find(b=>b.getAttribute('aria-label')===want&&b.getClientRects().length)||document.querySelector('.nk-play[aria-label="'+want+'"]');
+  // the app calls this; returns false when there's nothing to act on yet (it then tries again)
+  W.__nd.remote=(cmd,arg)=>{if(!live())return false;const a=ndAudio();
+    if(cmd==='play'){wakeBoost();if(a&&!a.paused)return true;const b=playBtn('Play');
+      if(b)b.click();else if(a){const p=a.play();if(p&&p.catch)p.catch(()=>{})}else return false;
+      setTimeout(wakeBoost,250);setTimeout(()=>nowPost(true),400);return true}
+    if(cmd==='pause'){if(!a)return false;if(a.paused)return true;const b=playBtn('Pause');if(b)b.click();else a.pause();setTimeout(()=>nowPost(true),300);return true}
+    if(!a)return false;const d=isFinite(a.duration)?a.duration:0;
+    if(cmd==='skip')a.currentTime=Math.max(0,Math.min(d||1e9,(a.currentTime||0)+(+arg||0)));
+    else if(cmd==='seek')a.currentTime=Math.max(0,Math.min(d||1e9,+arg||0));
+    setTimeout(()=>nowPost(true),300);return true};
+  let last='',lastAt=0;
+  function nowPost(force){if(!live()||!window.ndApp||typeof window.ndApp.now!=='function')return;
+    const n=nowInfo();let st;
+    if(!n||!n.src)st={has:false};
+    else{const art=(()=>{try{return n.art&&n.art.length<2000?new URL(n.art,location.href).href:''}catch(e){return ''}})();
+      st={has:true,playing:n.playing,title:n.chapter||n.part||n.book,book:n.book,artist:n.chapter&&n.part!==n.book?n.part:'Nutty Audiobooks',t:n.t,d:n.d,cs:n.cs,ce:n.ce,rate:n.rate,art:art}}
+    const key=st.has?[st.playing,st.title,st.book,st.rate,Math.round(st.d),st.art].join('|'):'none';
+    if(!force&&key===last&&Date.now()-lastAt<15000)return;
+    last=key;lastAt=Date.now();try{window.ndApp.now(st)}catch(e){}}
+  W.__nd.nowPost=nowPost;
+  if(W.__nd.nowGen!==GEN){W.__nd.nowGen=GEN;
+    for(const ev of ['play','playing','pause','ended','seeked','ratechange','loadedmetadata','emptied'])
+      on(document,ev,e=>{if(e.target&&(e.target.tagName==='AUDIO'||e.target.tagName==='VIDEO')){if(ev==='play'||ev==='playing')wakeBoost();setTimeout(()=>nowPost(true),ev==='loadedmetadata'?600:60)}},true);
+    // the app came back to the front: the booster may have been put to sleep while it was away
+    on(document,'visibilitychange',()=>{if(document.visibilityState==='visible'){const a=ndAudio();if(a&&!a.paused)wakeBoost();nowPost(true)}});
+    setInterval(()=>{try{nowPost(false)}catch(e){}},2000)}
+}
 // ---------- app notifications inside Nutty's own notifications panel and /notifications page ----------
 // What's new, by version (shown once when the app updates).
-const ND_NOTES={'1.6.6':'Closing the window now keeps the app running in the tray (Quit is in the tray menu). You can also have it start with your computer, straight into the tray.','1.6.5':'Updates that only change how the app looks and works inside the window now apply while you listen, without restarting.','1.6.4':'App notifications (updates, sleep timer) now show up here, in Nutty’s own notifications, instead of popping up on your desktop.'};
+const ND_NOTES={'1.6.8':'iPhone and iPad: the word-by-word highlight now shows in the full-screen player.','1.6.7':'iPhone and iPad: read-along highlights each word as it’s read, and the lock screen, Control Center and headphone buttons can start a book again after it’s been paused for a while.','1.6.6':'Closing the window now keeps the app running in the tray (Quit is in the tray menu). You can also have it start with your computer, straight into the tray.','1.6.5':'Updates that only change how the app looks and works inside the window now apply while you listen, without restarting.','1.6.4':'App notifications (updates, sleep timer) now show up here, in Nutty’s own notifications, instead of popping up on your desktop.'};
 const vcmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d<0?-1:1}return 0};
 const ago=t=>{const s=Math.max(0,(Date.now()-t)/1000);if(s<60)return 'Just now';if(s<3600)return Math.floor(s/60)+'m ago';if(s<86400)return Math.floor(s/3600)+'h ago';return Math.floor(s/86400)+'d ago'};
 if(W.__nd.notesGen!==GEN){W.__nd.notesGen=GEN;const KEY='nd:notes';

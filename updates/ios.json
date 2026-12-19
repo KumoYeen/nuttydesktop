@@ -1,22 +1,22 @@
 {
-  "version": "1.6.7",
+  "version": "1.6.8",
   "files": [
     {
       "name": "nd.js",
-      "path": "ios/1.6.7/nd.js",
-      "sha256": "307e8a212bac25973fb89b0762a5d5dc6784709a5958d492a9ad24f24119218a"
+      "path": "ios/1.6.8/nd.js",
+      "sha256": "467e9b4a1ec98213b7824f849a0042394fc78922ba7cf4bade891c7cbf08f45e"
     },
     {
       "name": "nd.css",
-      "path": "ios/1.6.7/nd.css",
-      "sha256": "e20e7ce20dff16026ecb13a957bf693198e82a68cd80a54bb30a6a7556f52ff0"
+      "path": "ios/1.6.8/nd.css",
+      "sha256": "9acbb6ac96220c9f74104cfa13247ca3037987c906cde972c3a9b3c8c9d7dd5e"
     },
     {
       "name": "spotify-style.css",
-      "path": "ios/1.6.7/spotify-style.css",
+      "path": "ios/1.6.8/spotify-style.css",
       "sha256": "c0aa4e7f6b53363ef71e6d00fe589510d648b352e954e53aea86270387727963"
     }
   ],
-  "notes": "iPhone and iPad: word-by-word read-along highlight, lock-screen / headphone play works again after a pause, and Discord status.",
+  "notes": "iPhone and iPad: the word-by-word highlight now shows in the full-screen player.",
   "date": "2026-12-19"
 }

@@ -50,6 +50,7 @@ html::-webkit-scrollbar{display:none !important;width:0 !important}
 .nd-wbw-active .nk-ra__line[data-active]{color:rgba(255,255,255,.42) !important}
 ::highlight(nd-spoken){color:#fff}
 ::highlight(nd-word){color:#fff;background-color:rgba(255,255,255,.16)}
+#nd-wbw-box{position:fixed;left:0;top:0;display:none;pointer-events:none;z-index:2147483600 !important;border-radius:6px;background:rgba(255,255,255,.2);box-shadow:0 0 0 1px rgba(255,255,255,.08)}
 /* the top bar and everything it opens (account menu, notifications, search) stay above the app's additions */
 .nk-topbar{z-index:125 !important}
 .nk-menu,.nk-notepop,.nk-search-panel,.nk-sheet,[role=dialog],[role=menu],[role=listbox],[aria-modal=true]{z-index:2147483000 !important}

@@ -1,9 +1,9 @@
 {
-  "version": "1.6.7",
-  "bundle": "app-1.6.7.bundle",
-  "sha256": "fdf242ba584dd026d73d9299130275779d36de0838efed2abf77ef3b8c6a081e",
+  "version": "1.6.8",
+  "bundle": "app-1.6.8.bundle",
+  "sha256": "ab7a539c92a27251150c21814e37d71bcb538e72967b8b081635f0d578b76434",
   "minBoot": 1,
-  "notes": "iPhone and iPad: word-by-word read-along highlight, lock-screen / headphone play works again after a pause, and Discord status.",
+  "notes": "iPhone and iPad: the word-by-word highlight now shows in the full-screen player.",
   "date": "2026-12-19",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }

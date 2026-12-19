@@ -9,6 +9,7 @@ final class DiscordStatus: ObservableObject {
 
     @Published private(set) var status = "Not linked"
     @Published private(set) var linked = false
+    @Published private(set) var lastUpdate = "None yet"
     @Published var enabled: Bool {
         didSet {
             UserDefaults.standard.set(enabled, forKey: Self.enabledKey)
@@ -100,6 +101,12 @@ final class DiscordStatus: ObservableObject {
             status = "Connected"
             lastKey = ""
             update(lastBody)
+        case "presence ok":
+            lastUpdate = "Shown on Discord at " + DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .short)
+            return
+        case _ where s.hasPrefix("presence error: "):
+            lastUpdate = "Discord refused: " + s.dropFirst(16)
+            return
         case "connecting": status = "Connecting…"
         case "disconnected": status = linked ? (enabled ? "Disconnected" : "Linked (off)") : "Not linked"
         default:
@@ -112,6 +119,8 @@ final class DiscordStatus: ObservableObject {
     func update(_ body: [String: Any]) {
         lastBody = body
         guard enabled, linked, status == "Connected" else { return }
+        if (body["has"] as? Bool) != true { lastUpdate = "Nothing playing" }
+        else if (body["playing"] as? Bool) != true { lastUpdate = "Paused (status hidden)" }
         let has = (body["has"] as? Bool) == true
         let playing = has && ((body["playing"] as? Bool) ?? false)
         guard playing else {
