@@ -7,6 +7,10 @@ on:
     paths:
       - 'ios/**'
       - '.github/workflows/ios.yml'
+  pull_request:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
 
 permissions:
   contents: write
@@ -27,6 +31,24 @@ jobs:
           mkdir -p ios/Resources/web
           cp core/page/nd.js core/page/nd.css core/themes/spotify-style.css ios/Resources/web/
           cp core/assets/icon-128.png ios/Resources/web/almond-logo.png
+
+      # Discord's Social SDK can't be published, so it's kept encrypted in the repo (ios/vendor) and
+      # unlocked here with the DISCORD_SDK_KEY secret. Without the secret the app builds without Discord.
+      - name: Add Discord's Social SDK
+        env:
+          DISCORD_SDK_KEY: ${{ secrets.DISCORD_SDK_KEY }}
+        run: |
+          if [ -z "$DISCORD_SDK_KEY" ] || [ ! -f ios/vendor/discord-sdk.zip.enc ]; then echo "Building without Discord"; exit 0; fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in ios/vendor/discord-sdk.zip.enc -out "$RUNNER_TEMP/discord-sdk.zip" -pass env:DISCORD_SDK_KEY
+          mkdir -p ios/vendor
+          unzip -q "$RUNNER_TEMP/discord-sdk.zip" 'discord_social_sdk/lib/release/discord_partner_sdk.xcframework/*' -d "$RUNNER_TEMP/dsdk"
+          mv "$RUNNER_TEMP/dsdk/discord_social_sdk/lib/release/discord_partner_sdk.xcframework" ios/vendor/
+          python3 - <<'PY'
+          p='ios/project.yml'; s=open(p).read()
+          s=s.replace("    type: application\n", "    type: application\n    dependencies:\n      - framework: vendor/discord_partner_sdk.xcframework\n        embed: true\n        codeSign: false\n", 1)
+          open(p,'w').write(s)
+          PY
+          grep -n -A3 "dependencies" ios/project.yml
 
       - name: Generate the Xcode project
         working-directory: ios
@@ -55,6 +77,7 @@ jobs:
           path: Nutty-Audiobooks-iOS-*.ipa
 
       - name: Publish to a GitHub release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

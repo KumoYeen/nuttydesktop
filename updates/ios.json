@@ -1,22 +1,22 @@
 {
-  "version": "1.6.6",
+  "version": "1.6.7",
   "files": [
     {
       "name": "nd.js",
-      "path": "ios/1.6.6/nd.js",
-      "sha256": "e21ed18695f7d1d6e3427a3d4c5ef92179235b94e250a003b91bd945ec678bac"
+      "path": "ios/1.6.7/nd.js",
+      "sha256": "307e8a212bac25973fb89b0762a5d5dc6784709a5958d492a9ad24f24119218a"
     },
     {
       "name": "nd.css",
-      "path": "ios/1.6.6/nd.css",
-      "sha256": "727a93936de142a13354205db42c7225ec3f306e2ff4d740a8d349ef2724378a"
+      "path": "ios/1.6.7/nd.css",
+      "sha256": "e20e7ce20dff16026ecb13a957bf693198e82a68cd80a54bb30a6a7556f52ff0"
     },
     {
       "name": "spotify-style.css",
-      "path": "ios/1.6.6/spotify-style.css",
+      "path": "ios/1.6.7/spotify-style.css",
       "sha256": "c0aa4e7f6b53363ef71e6d00fe589510d648b352e954e53aea86270387727963"
     }
   ],
-  "notes": "Runs in the background: closing the window keeps the app in the tray, and it can start with your computer straight into the tray.",
-  "date": "2026-12-14"
+  "notes": "iPhone and iPad: word-by-word read-along highlight, lock-screen / headphone play works again after a pause, and Discord status.",
+  "date": "2026-12-19"
 }

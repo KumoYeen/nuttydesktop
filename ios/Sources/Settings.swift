@@ -66,6 +66,7 @@ struct SettingsView: View {
                         .onChange(of: wbw) { value in AppSettings.wordByWord = value; onChange() }
                     Button("Open full-window read-along") { onReadAlong() }
                 }
+                DiscordSection()
                 Section(header: Text("Updates")) {
                     Button("Check for updates") { onCheckUpdates() }
                     HStack { Text("App"); Spacer(); Text(AppSettings.appVersion).foregroundColor(.secondary) }
@@ -85,5 +86,25 @@ struct SettingsView: View {
         }
         .navigationViewStyle(.stack)
         .preferredColorScheme(.dark)
+    }
+}
+
+/// Discord "Listening to" settings.
+struct DiscordSection: View {
+    @ObservedObject private var discord = DiscordStatus.shared
+
+    var body: some View {
+        Section(header: Text("Discord status"),
+                footer: Text(discord.available
+                             ? "Shows the book and chapter you're listening to on your Discord profile, like Spotify. Link once; it reconnects by itself."
+                             : "This build of the app doesn't include Discord's SDK.")) {
+            if discord.linked {
+                Toggle("Show what I'm listening to", isOn: $discord.enabled)
+                Button("Unlink Discord", role: .destructive) { discord.unlink() }
+            } else {
+                Button("Link Discord account") { discord.link() }.disabled(!discord.available)
+            }
+            HStack { Text("Status"); Spacer(); Text(discord.status).foregroundColor(.secondary).lineLimit(2).multilineTextAlignment(.trailing) }
+        }
     }
 }
