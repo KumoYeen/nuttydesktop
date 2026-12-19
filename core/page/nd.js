@@ -469,7 +469,7 @@ if(ND_IOS){
     const n=nowInfo();let st;
     if(!n||!n.src)st={has:false};
     else{const art=(()=>{try{return n.art&&n.art.length<2000?new URL(n.art,location.href).href:''}catch(e){return ''}})();
-      st={has:true,playing:n.playing,title:n.chapter?n.chapter:n.part,book:n.book,artist:n.chapter&&n.part!==n.book?n.part:'Nutty Audiobooks',t:n.t,d:n.d,rate:n.rate,art:art}}
+      st={has:true,playing:n.playing,title:n.chapter||n.part||n.book,book:n.book,artist:n.chapter&&n.part!==n.book?n.part:'Nutty Audiobooks',t:n.t,d:n.d,rate:n.rate,art:art}}
     const key=st.has?[st.playing,st.title,st.book,st.rate,Math.round(st.d),st.art].join('|'):'none';
     if(!force&&key===last&&Date.now()-lastAt<15000)return;
     last=key;lastAt=Date.now();try{window.ndApp.now(st)}catch(e){}}
@@ -483,7 +483,7 @@ if(ND_IOS){
 }
 // ---------- app notifications inside Nutty's own notifications panel and /notifications page ----------
 // What's new, by version (shown once when the app updates).
-const ND_NOTES={'1.6.6':'Closing the window now keeps the app running in the tray (Quit is in the tray menu). You can also have it start with your computer, straight into the tray.','1.6.5':'Updates that only change how the app looks and works inside the window now apply while you listen, without restarting.','1.6.4':'App notifications (updates, sleep timer) now show up here, in Nutty’s own notifications, instead of popping up on your desktop.'};
+const ND_NOTES={'1.6.7':'iPhone and iPad: read-along highlights each word as it’s read, and the lock screen, Control Center and headphone buttons can start a book again after it’s been paused for a while.','1.6.6':'Closing the window now keeps the app running in the tray (Quit is in the tray menu). You can also have it start with your computer, straight into the tray.','1.6.5':'Updates that only change how the app looks and works inside the window now apply while you listen, without restarting.','1.6.4':'App notifications (updates, sleep timer) now show up here, in Nutty’s own notifications, instead of popping up on your desktop.'};
 const vcmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d<0?-1:1}return 0};
 const ago=t=>{const s=Math.max(0,(Date.now()-t)/1000);if(s<60)return 'Just now';if(s<3600)return Math.floor(s/60)+'m ago';if(s<86400)return Math.floor(s/3600)+'h ago';return Math.floor(s/86400)+'d ago'};
 if(W.__nd.notesGen!==GEN){W.__nd.notesGen=GEN;const KEY='nd:notes';

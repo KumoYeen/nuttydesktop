@@ -1,9 +1,9 @@
 {
-  "version": "1.6.6",
-  "bundle": "app-1.6.6.bundle",
-  "sha256": "b05a3ff1b3668309e63ff9eca5b98debc0e7a04a0630a921eaad76029a3ee46d",
+  "version": "1.6.7",
+  "bundle": "app-1.6.7.bundle",
+  "sha256": "b9ebd57753696465f03aeded1097cdcfb73bb36dcc673fe9854b0a27df0e0e70",
   "minBoot": 1,
-  "notes": "Runs in the background: closing the window keeps the app in the tray, and it can start with your computer straight into the tray.",
-  "date": "2026-12-14",
+  "notes": "iPhone and iPad: word-by-word read-along highlight, and lock-screen / headphone play works again after a pause.",
+  "date": "2026-12-19",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }

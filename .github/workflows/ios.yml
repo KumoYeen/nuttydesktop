@@ -7,6 +7,10 @@ on:
     paths:
       - 'ios/**'
       - '.github/workflows/ios.yml'
+  pull_request:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
 
 permissions:
   contents: write
@@ -55,6 +59,7 @@ jobs:
           path: Nutty-Audiobooks-iOS-*.ipa
 
       - name: Publish to a GitHub release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
