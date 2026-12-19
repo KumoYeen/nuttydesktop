@@ -24,4 +24,12 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         self.window = window
         return true
     }
+
+    /// Discord sends the app a discord-<app id>:/authorize/callback link after you approve linking.
+    /// UIKit aborts the app if the delegate has no handler for opened links, so there must be one here;
+    /// Discord's SDK hooks this method to read the link itself.
+    func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
+        NDDiscord.log("opened link: \(url.scheme ?? "")")
+        return url.scheme?.hasPrefix("discord-") == true
+    }
 }

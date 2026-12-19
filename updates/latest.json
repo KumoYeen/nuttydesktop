@@ -1,9 +1,9 @@
 {
-  "version": "1.6.10",
-  "bundle": "app-1.6.10.bundle",
-  "sha256": "caba2323a763f328cf94d58dadf313c57111d806ba4895445e07d8ef6702b678",
+  "version": "1.6.11",
+  "bundle": "app-1.6.11.bundle",
+  "sha256": "58e20c845a803821b024e838774908225121ece38ed165f69c13334dd3f188a4",
   "minBoot": 1,
-  "notes": "iPhone: fixes the app closing after you link Discord.",
+  "notes": "iPhone: linking Discord no longer closes the app.",
   "date": "2026-12-19",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }
