@@ -454,20 +454,21 @@ W.__nd.nowState=()=>{const n=nowInfo();if(!n)return {has:false};
     line:ln?(ln.textContent||'').trim():'',next:nx?(nx.textContent||'').trim():'',sleep:W.__nd.sleep.state()}};
 W.__nd.openStats=openStats;W.__nd.openShortcuts=openShortcuts;
 // ---------- iOS: lock screen / Control Center / headphone controls (the app handles them, see NowPlaying.swift) ----------
-if(ND_IOS){
+{
+  const postNow=()=>{if(W.__nd.nowPost)W.__nd.nowPost(true)};
   const wakeBoost=()=>{for(const c of (window.__ndCtxs||[])){try{if(c.state!=='running'&&c.state!=='closed')c.resume()}catch(e){}}};
   const playBtn=want=>[...document.querySelectorAll('.nk-play')].find(b=>b.getAttribute('aria-label')===want&&b.getClientRects().length)||document.querySelector('.nk-play[aria-label="'+want+'"]');
   // the app calls this; returns false when there's nothing to act on yet (it then tries again)
   W.__nd.remote=(cmd,arg)=>{if(!live())return false;const a=ndAudio();
     if(cmd==='play'){wakeBoost();if(a&&!a.paused)return true;const b=playBtn('Play');
       if(b)b.click();else if(a){const p=a.play();if(p&&p.catch)p.catch(()=>{})}else return false;
-      setTimeout(wakeBoost,250);setTimeout(()=>nowPost(true),400);return true}
-    if(cmd==='pause'){if(!a)return false;if(a.paused)return true;const b=playBtn('Pause');if(b)b.click();else a.pause();setTimeout(()=>nowPost(true),300);return true}
+      setTimeout(wakeBoost,250);setTimeout(()=>postNow(),400);return true}
+    if(cmd==='pause'){if(!a)return false;if(a.paused)return true;const b=playBtn('Pause');if(b)b.click();else a.pause();setTimeout(()=>postNow(),300);return true}
     if(!a)return false;const d=isFinite(a.duration)?a.duration:0;
     if(cmd==='skip')a.currentTime=Math.max(0,Math.min(d||1e9,(a.currentTime||0)+(+arg||0)));
     else if(cmd==='seek')a.currentTime=Math.max(0,Math.min(d||1e9,+arg||0));
-    setTimeout(()=>nowPost(true),300);return true};
-  // Siri ("Play <book> in Nutty", "Resume Nutty"): the app calls this until it returns true
+    setTimeout(()=>postNow(),300);return true};
+  // Siri and, on a computer, voice assistants ("Play <book> in Nutty", "Resume Nutty"): the app calls this until it returns true
   const pathOf=h=>{try{return new URL(h,location.href).pathname.replace(/\/+$/,'')}catch(e){return ''}};
   const barHref=()=>{const e=document.querySelector('.nk-bar__title');const h=e&&e.getAttribute('href');try{return h?new URL(h,location.href).href:''}catch(x){return ''}};
   const normT=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
@@ -488,6 +489,7 @@ if(ND_IOS){
     siriAt=Date.now();wakeBoost();b.click();
     setTimeout(()=>{const x=ndAudio();if(x&&x.paused)W.__nd.remote('play')},1800);
     return 'clicked'};
+if(ND_IOS){
   let last='',lastAt=0;
   function nowPost(force){if(!live()||!window.ndApp||typeof window.ndApp.now!=='function')return;
     const n=nowInfo();let st;
@@ -505,9 +507,10 @@ if(ND_IOS){
     on(document,'visibilitychange',()=>{if(document.visibilityState==='visible'){const a=ndAudio();if(a&&!a.paused)wakeBoost();nowPost(true)}});
     setInterval(()=>{try{nowPost(false)}catch(e){}},2000)}
 }
+}
 // ---------- app notifications inside Nutty's own notifications panel and /notifications page ----------
 // What's new, by version (shown once when the app updates).
-const ND_NOTES={'1.6.12':'iPhone: Siri. Say “Hey Siri, play <book> in Nutty” or “Hey Siri, resume Nutty”.','1.6.11':'iPhone: linking Discord no longer closes the app.','1.6.10':'iPhone: fixes the app closing after you link Discord.','1.6.9':'iPhone: the app’s settings (Discord status, sleep timer, stats) are now at the top of the Account tab.','1.6.8':'iPhone and iPad: the word-by-word highlight now shows in the full-screen player, and the app’s settings are on the Account tab.','1.6.7':'iPhone and iPad: read-along highlights each word as it’s read, and the lock screen, Control Center and headphone buttons can start a book again after it’s been paused for a while.','1.6.6':'Closing the window now keeps the app running in the tray (Quit is in the tray menu). You can also have it start with your computer, straight into the tray.','1.6.5':'Updates that only change how the app looks and works inside the window now apply while you listen, without restarting.','1.6.4':'App notifications (updates, sleep timer) now show up here, in Nutty’s own notifications, instead of popping up on your desktop.'};
+const ND_NOTES={'1.6.14':'Voice assistants on this computer, like Nicole, can start, resume and pause your books.','1.6.12':'iPhone: Siri. Say “Hey Siri, play <book> in Nutty” or “Hey Siri, resume Nutty”.','1.6.11':'iPhone: linking Discord no longer closes the app.','1.6.10':'iPhone: fixes the app closing after you link Discord.','1.6.9':'iPhone: the app’s settings (Discord status, sleep timer, stats) are now at the top of the Account tab.','1.6.8':'iPhone and iPad: the word-by-word highlight now shows in the full-screen player, and the app’s settings are on the Account tab.','1.6.7':'iPhone and iPad: read-along highlights each word as it’s read, and the lock screen, Control Center and headphone buttons can start a book again after it’s been paused for a while.','1.6.6':'Closing the window now keeps the app running in the tray (Quit is in the tray menu). You can also have it start with your computer, straight into the tray.','1.6.5':'Updates that only change how the app looks and works inside the window now apply while you listen, without restarting.','1.6.4':'App notifications (updates, sleep timer) now show up here, in Nutty’s own notifications, instead of popping up on your desktop.'};
 const vcmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d<0?-1:1}return 0};
 const ago=t=>{const s=Math.max(0,(Date.now()-t)/1000);if(s<60)return 'Just now';if(s<3600)return Math.floor(s/60)+'m ago';if(s<86400)return Math.floor(s/3600)+'h ago';return Math.floor(s/86400)+'d ago'};
 if(W.__nd.notesGen!==GEN){W.__nd.notesGen=GEN;const KEY='nd:notes';

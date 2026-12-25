@@ -1,22 +1,22 @@
 {
-  "version": "1.6.13",
+  "version": "1.6.14",
   "files": [
     {
       "name": "nd.js",
-      "path": "ios/1.6.13/nd.js",
-      "sha256": "63b0ca88c74a5e030e9561030bc67a0f12681de4ba4cac1c5f25b6b95357e82b"
+      "path": "ios/1.6.14/nd.js",
+      "sha256": "d553708b0612d5c4e9aa88263603eb3d8273ffcee476bc593837f113760b7174"
     },
     {
       "name": "nd.css",
-      "path": "ios/1.6.13/nd.css",
+      "path": "ios/1.6.14/nd.css",
       "sha256": "3e3e68d0ee4ed75cd13877e2f4122d289ceb57136c7e70716e66811c815cc1cc"
     },
     {
       "name": "spotify-style.css",
-      "path": "ios/1.6.13/spotify-style.css",
+      "path": "ios/1.6.14/spotify-style.css",
       "sha256": "c0aa4e7f6b53363ef71e6d00fe589510d648b352e954e53aea86270387727963"
     }
   ],
-  "notes": "Remembers your chapter in each book on this computer, so voice assistants like Nicole can tell you.",
+  "notes": "Voice assistants on this computer, like Nicole, can start, resume and pause your books.",
   "date": "2026-12-25"
 }

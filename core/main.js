@@ -36,7 +36,7 @@ const img = (n) => nativeImage.createFromPath(path.join(__dirname, 'assets', n))
 
 // ---------- only one copy of the app ----------
 if (!app.requestSingleInstanceLock()) { app.quit(); }
-else app.on('second-instance', () => showWindow());
+else app.on('second-instance', (_e, argv) => { if (!voiceCommand(argv)) showWindow(); });
 
 const AUMID = 'app.nutty-audiobooks.desktop';
 app.setAppUserModelId(AUMID);
@@ -173,7 +173,7 @@ let ticks=[...document.querySelectorAll('.nk-bar .nk-scrub__tick')];if(!ticks.le
 const marks=[...new Set(ticks.map(e=>parseFloat(e.style.left)/100*d))].filter(x=>x>0&&x<d).sort((x,y)=>x-y);
 let cs=0,ce=d;for(const x of marks){if(x<=t+0.5)cs=x;else{ce=x;break}}
 let art=null;if(md&&md.artwork){const l=[...md.artwork].filter(x=>x.src&&x.src.length<=256&&/^https:/.test(x.src)).sort((x,y)=>(parseInt(y.sizes)||0)-(parseInt(x.sizes)||0));art=l.length?l[0].src:null}
-return {book,part,chapter,t,d,cs,ce,hasMarks:marks.length>0,rate:a.playbackRate||1,playing:!a.paused&&!a.ended,preview:/\\(preview\\)/i.test(part),art,href:tEl&&tEl.href?tEl.href:location.href}})()`;
+return {book,part,chapter,t,d,cs,ce,hasMarks:marks.length>0,rate:a.playbackRate||1,playing:!a.paused&&!a.ended,preview:/\\(preview\\)/i.test(part),art,link:(tEl&&tEl.href)||'',href:tEl&&tEl.href?tEl.href:location.href}})()`;
 let discordStatus = 'off', settingsWin = null;
 const presence = new DiscordPresence((st) => { discordStatus = st; if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send('discord:status', st); buildTray(); });
 const clip = (s, n = 128) => { s = String(s || '').trim(); if (s.length > n) s = s.slice(0, n - 1) + '…'; return s.length >= 2 ? s : (s ? s + ' ' : undefined); };
@@ -225,22 +225,59 @@ async function presenceTick() {
 // Kept in places.json on this computer only, so other programs here can tell you which chapter you're on.
 const placesFile = () => path.join(app.getPath('userData'), 'places.json');
 let places = null, placeKey = '', placeTimer = null;
+const loadPlaces = () => { if (!places) { try { places = JSON.parse(fs.readFileSync(placesFile(), 'utf8')).books; } catch {} places = places || {}; } return places; };
+function writePlaces(nowPlaying) {
+  // "can" tells other programs which voice commands (below) this version understands
+  fs.writeFileSync(placesFile() + '.tmp', JSON.stringify({ v: 1, can: ['play', 'pause'], playing: nowPlaying || null, books: loadPlaces() }));
+  fs.renameSync(placesFile() + '.tmp', placesFile());
+}
 async function savePlace() {
   const n = await run(NOW_JS);
   if (!n || !n.part || n.preview) return;
-  const key = JSON.stringify([n.book, n.part, n.chapter, n.playing, Math.floor(n.t / 30)]);
+  const key = JSON.stringify([n.book, n.part, n.chapter, n.playing, n.link, Math.floor(n.t / 30)]);
   if (key === placeKey) return;
-  if (!places) { try { places = JSON.parse(fs.readFileSync(placesFile(), 'utf8')).books; } catch {} places = places || {}; }
+  loadPlaces();
   const book = n.book || n.part, before = places[book];
   // opening a book without playing it doesn't make it the last one you listened to
-  places[book] = { part: n.part, chapter: n.chapter, t: Math.round(n.t), d: Math.round(n.d), at: n.playing || !before ? Date.now() : before.at };
+  places[book] = { part: n.part, chapter: n.chapter, t: Math.round(n.t), d: Math.round(n.d), at: n.playing || !before ? Date.now() : before.at, link: isSite(n.link) ? n.link : (before && before.link) || '' };
   const names = Object.keys(places).sort((x, y) => places[y].at - places[x].at);
   for (const old of names.slice(300)) delete places[old];
   try {
-    fs.writeFileSync(placesFile() + '.tmp', JSON.stringify({ v: 1, books: places }));
-    fs.renameSync(placesFile() + '.tmp', placesFile());
+    writePlaces(n.playing ? book : null);
     placeKey = key;
   } catch {} // tried again next time
+}
+
+// ---------- voice commands ----------
+// Another program on this computer (a voice assistant) can start the app again with
+//   --play=<book, as named in places.json, encoded like a web address>   or   --play= for the last one   or   --pause
+// It continues the book where you left off, and the window stays as it is.
+let voiceTurn = 0;
+function voiceCommand(argv) {
+  const flag = (argv || []).find((a) => /^--play(=|$)|^--pause$/.test(a));
+  if (!flag) return false;
+  const turn = ++voiceTurn;
+  if (flag === '--pause') {
+    run(`(()=>{for(const m of document.querySelectorAll('audio,video'))if(!m.paused)m.pause()})()`).then(savePlace);
+    return true;
+  }
+  const all = loadPlaces();
+  let title = ''; try { title = decodeURIComponent(flag.slice(7)); } catch {}
+  if (!title) title = Object.keys(all).sort((x, y) => all[y].at - all[x].at)[0] || '';
+  const place = Object.prototype.hasOwnProperty.call(all, title) ? all[title] : null;
+  if (!place) return true; // only books you've played in the app
+  const link = isSite(place.link) ? place.link : '';
+  const attempt = async (left) => {
+    if (turn !== voiceTurn || left <= 0) return;
+    let done = false;
+    const n = await run(NOW_JS);
+    // without a link, it can only continue the book that is already open
+    if (link || (n && (n.book || n.part) === title)) done = await run(`(window.__nd&&window.__nd.siriPlay)?window.__nd.siriPlay(${JSON.stringify(link)},${JSON.stringify(title)}):false`);
+    if (done === true) { setTimeout(savePlace, 1500); return; }
+    setTimeout(() => attempt(left - 1), 1000);
+  };
+  attempt(40); // the app or the book's page may still be loading
+  return true;
 }
 function openDiscordSettings() {
   if (settingsWin && !settingsWin.isDestroyed()) { settingsWin.show(); settingsWin.focus(); return; }
@@ -800,6 +837,8 @@ app.whenReady().then(() => {
 
   if (LOGIN_OK && state.openAtLogin && process.platform === 'win32' && !loginOn()) setLogin(true);
   createWindow();
+  try { writePlaces(null); } catch {}
+  voiceCommand(process.argv);
 });
 
 // ---------- macOS menu bar and Dock ----------

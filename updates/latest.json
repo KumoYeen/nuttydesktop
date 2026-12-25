@@ -1,9 +1,9 @@
 {
-  "version": "1.6.13",
-  "bundle": "app-1.6.13.bundle",
-  "sha256": "95e688b0e106d0abec9f20fecee2ca23442245ff2720ac825144d4b8afed0a3f",
+  "version": "1.6.14",
+  "bundle": "app-1.6.14.bundle",
+  "sha256": "bb93dd2c0b3e756ff5901f8db3c669dc4631503f9555d8de3b66fcc469ae89f1",
   "minBoot": 1,
-  "notes": "Remembers your chapter in each book on this computer, so voice assistants like Nicole can tell you.",
+  "notes": "Voice assistants on this computer, like Nicole, can start, resume and pause your books.",
   "date": "2026-12-25",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }
