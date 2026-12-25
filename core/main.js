@@ -221,6 +221,27 @@ async function presenceTick() {
     presence.set(act);
   }, wait);
 }
+// ---------- your place in each book ----------
+// Kept in places.json on this computer only, so other programs here can tell you which chapter you're on.
+const placesFile = () => path.join(app.getPath('userData'), 'places.json');
+let places = null, placeKey = '', placeTimer = null;
+async function savePlace() {
+  const n = await run(NOW_JS);
+  if (!n || !n.part || n.preview) return;
+  const key = JSON.stringify([n.book, n.part, n.chapter, n.playing, Math.floor(n.t / 30)]);
+  if (key === placeKey) return;
+  if (!places) { try { places = JSON.parse(fs.readFileSync(placesFile(), 'utf8')).books; } catch {} places = places || {}; }
+  const book = n.book || n.part, before = places[book];
+  // opening a book without playing it doesn't make it the last one you listened to
+  places[book] = { part: n.part, chapter: n.chapter, t: Math.round(n.t), d: Math.round(n.d), at: n.playing || !before ? Date.now() : before.at };
+  const names = Object.keys(places).sort((x, y) => places[y].at - places[x].at);
+  for (const old of names.slice(300)) delete places[old];
+  try {
+    fs.writeFileSync(placesFile() + '.tmp', JSON.stringify({ v: 1, books: places }));
+    fs.renameSync(placesFile() + '.tmp', placesFile());
+    placeKey = key;
+  } catch {} // tried again next time
+}
 function openDiscordSettings() {
   if (settingsWin && !settingsWin.isDestroyed()) { settingsWin.show(); settingsWin.focus(); return; }
   settingsWin = new BrowserWindow({
@@ -759,6 +780,7 @@ function createWindow() {
 
   if (!poller) poller = setInterval(pollStatus, 800);
   if (!presenceTimer) presenceTimer = setInterval(presenceTick, 2000);
+  if (!placeTimer) placeTimer = setInterval(savePlace, 5000);
 }
 
 app.whenReady().then(() => {

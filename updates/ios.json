@@ -1,22 +1,22 @@
 {
-  "version": "1.6.12",
+  "version": "1.6.13",
   "files": [
     {
       "name": "nd.js",
-      "path": "ios/1.6.12/nd.js",
-      "sha256": "f6885250dbc988afcf91cf0970ebd6514d6471667e899c61e3964ce676e9b2b0"
+      "path": "ios/1.6.13/nd.js",
+      "sha256": "63b0ca88c74a5e030e9561030bc67a0f12681de4ba4cac1c5f25b6b95357e82b"
     },
     {
       "name": "nd.css",
-      "path": "ios/1.6.12/nd.css",
+      "path": "ios/1.6.13/nd.css",
       "sha256": "3e3e68d0ee4ed75cd13877e2f4122d289ceb57136c7e70716e66811c815cc1cc"
     },
     {
       "name": "spotify-style.css",
-      "path": "ios/1.6.12/spotify-style.css",
+      "path": "ios/1.6.13/spotify-style.css",
       "sha256": "c0aa4e7f6b53363ef71e6d00fe589510d648b352e954e53aea86270387727963"
     }
   ],
-  "notes": "iPhone: Siri. Say “Hey Siri, play <book> in Nutty” or “Hey Siri, resume Nutty”.",
-  "date": "2026-12-19"
+  "notes": "Remembers your chapter in each book on this computer, so voice assistants like Nicole can tell you.",
+  "date": "2026-12-25"
 }

@@ -1,9 +1,9 @@
 {
-  "version": "1.6.12",
-  "bundle": "app-1.6.12.bundle",
-  "sha256": "dd303cbd344a446dc7ac7fec8ecd58ec58bb3905291cabf17a0e87bb24eb2273",
+  "version": "1.6.13",
+  "bundle": "app-1.6.13.bundle",
+  "sha256": "95e688b0e106d0abec9f20fecee2ca23442245ff2720ac825144d4b8afed0a3f",
   "minBoot": 1,
-  "notes": "iPhone: Siri. Say “Hey Siri, play <book> in Nutty” or “Hey Siri, resume Nutty”.",
-  "date": "2026-12-19",
+  "notes": "Remembers your chapter in each book on this computer, so voice assistants like Nicole can tell you.",
+  "date": "2026-12-25",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }
