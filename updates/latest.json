@@ -1,9 +1,9 @@
 {
-  "version": "1.6.14",
-  "bundle": "app-1.6.14.bundle",
-  "sha256": "bb93dd2c0b3e756ff5901f8db3c669dc4631503f9555d8de3b66fcc469ae89f1",
+  "version": "1.7.0",
+  "bundle": "app-1.7.0.bundle",
+  "sha256": "4e866d348e4aeb5454cdb70ba32bda0f14ec5db5a5505ba3143b82feb426191c",
   "minBoot": 1,
-  "notes": "Voice assistants on this computer, like Nicole, can start, resume and pause your books.",
-  "date": "2026-12-25",
+  "notes": "Link your computer and iPhone to see what's playing on the other one and move it over.",
+  "date": "2026-12-27",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }
