@@ -11,7 +11,7 @@ const on=(t,type,fn,o)=>{if(t)t.addEventListener(type,function(e){if(!live())ret
 if(NEWGEN&&HADGEN){try{
   for(const x of document.querySelectorAll('#nd-acct,#nd-app-card,#nd-bar-tools,#nd-bell-badge,#nd-find,#nd-menu,#nd-modal,#nd-np-grip,#nd-np-tools,#nd-pop,#nd-ra-btn,#nd-find-btn,#nd-link,#nd-follow,#nd-sb,#nd-side,#nd-strip,#nd-toast,#nd-wbw-box,.nd-app-note,.nd-app-list'))x.remove();
   if(window.CSS&&CSS.highlights)['nd-spoken','nd-word','nd-find','nd-find-cur'].forEach(k=>CSS.highlights.delete(k));
-  W.__nd.sideKey='';W.__nd.wbwKey='';W.__nd.popList=null;W.__nd.pageList=null}catch(e){}}
+  document.documentElement.classList.remove('nd-on-other');W.__nd.sideKey='';W.__nd.wbwKey='';W.__nd.popList=null;W.__nd.pageList=null}catch(e){}}
 const gap=()=>{const o=navigator.windowControlsOverlay;if(o&&o.visible){const r=o.getTitlebarAreaRect();return Math.max(0,innerWidth-(r.x+r.width))}return (window.__ndGapFallback||0)};
 const find=()=>{const tb=document.querySelector('.nk-topbar');if(tb){const r=tb.getBoundingClientRect();if(r.height>=36&&r.top<=2&&r.width>=innerWidth*.4)return tb}
   const s=document.querySelector('button[aria-label="Search books"],button[aria-label*="search" i],input[type=search],input[placeholder*="Search" i]');let el=s;
@@ -420,7 +420,7 @@ if(W.__nd.xKeys!==GEN){W.__nd.xKeys=GEN;
     if(k==='escape'&&(document.getElementById('nd-pop')||document.getElementById('nd-modal'))){e.preventDefault();e.stopImmediatePropagation();if(document.getElementById('nd-pop'))closePop();else closeModal();return}
     if(isTyping(e.target))return;
     if(e.shiftKey&&!mod&&!e.altKey&&(k==='arrowleft'||k==='arrowright')){const a=ndAudio();if(a){e.preventDefault();e.stopImmediatePropagation();a.currentTime=Math.max(0,a.currentTime+(k==='arrowleft'?-10:10))}}},true);
-  on(W,'pointerdown',e=>{const p=document.getElementById('nd-pop');if(p&&!p.contains(e.target)&&!(e.target.closest&&e.target.closest('.nd-sleep-btn,.nd-more-btn,.nd-dev-btn')))closePop()},true);
+  on(W,'pointerdown',e=>{const p=document.getElementById('nd-pop');if(p&&!p.contains(e.target)&&!(e.target.closest&&e.target.closest('.nd-sleep-btn,.nd-more-btn,.nd-dev-btn,.nd-link-on')))closePop()},true);
   on(W,'resize',closePop)}
 // ---- buttons: player bar (desktop) and the now-playing panel ----
 function npTools(np){let t=np.querySelector('#nd-np-tools');if(!t){t=document.createElement('div');t.id='nd-np-tools';np.appendChild(t)}return t}
@@ -514,6 +514,7 @@ if(ND_IOS){
 // The app carries the messages between your linked devices (core/link.js, ios/Sources/DeviceLink.swift).
 // Here: say what's playing on this device, show what's playing on another, and move playback between them.
 const DEV_ICON='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="13" height="10" rx="1.5"/><path d="M5.5 18h6"/><rect x="16.5" y="9" width="5.5" height="11" rx="1.3"/></svg>';
+const ON_ICON='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M11.5 7.5v9L8.2 14H6.5v-4h1.7z" fill="currentColor" stroke-linejoin="round" stroke-width="1"/><path d="M14.6 9.6a3.6 3.6 0 0 1 0 4.8M17 7.7a6.5 6.5 0 0 1 0 8.6" stroke-width="1.8"/></svg>';
 const PAUSE_ICON='<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
 const canLink=()=>!!(window.ndApp&&typeof window.ndApp.link==='function');
 if(W.__nd.linkGen!==GEN){W.__nd.linkGen=GEN;
@@ -747,13 +748,14 @@ if(W.__nd.linkGen!==GEN){W.__nd.linkGen=GEN;
     for(const b of document.querySelectorAll('.nd-dev-btn'))b.classList.toggle('nd-on',!!(o&&o.s.playing));
     const np=document.querySelector('.nk-np,.nk-fp'),nr=np&&np.getBoundingClientRect();
     const covered=nr&&nr.width>innerWidth*.7&&nr.height>innerHeight*.6;
-    if(!o||L.hide[o.id]||F.open||(n&&n.playing&&!j&&!M)||covered||document.getElementById('nd-modal')||(ND_IOS&&isTyping(document.activeElement))){if(x)x.remove();return}
+    if(!o||L.hide[o.id]||F.open||(n&&n.playing&&!j&&!M)||covered||document.getElementById('nd-modal')||(ND_IOS&&isTyping(document.activeElement))){if(x)x.remove();document.documentElement.classList.remove('nd-on-other');return}
     if(!x){x=el('div');x.id='nd-link';x.setAttribute('role','region');x.setAttribute('aria-label','Playing on another device');
-      x.innerHTML='<img class="nd-link-art" alt="" hidden><div class="nd-link-mid"><div class="nd-link-title"></div><div class="nd-link-sub">'+DEV_ICON+'<span></span></div></div><button type="button" class="nd-link-read">'+TEXT_ICON+'<span>Read along</span></button><button type="button" class="nd-link-pp"></button><button type="button" class="nd-link-here">Play here</button><button type="button" class="nd-link-x" aria-label="Hide">'+X_ICON+'</button><i class="nd-link-line"></i>';
+      x.innerHTML='<img class="nd-link-art" alt="" hidden><div class="nd-link-mid"><div class="nd-link-title"></div><div class="nd-link-sub">'+DEV_ICON+'<span></span></div></div><button type="button" class="nd-link-read">'+TEXT_ICON+'<span>Read along</span></button><button type="button" class="nd-link-pp"></button><button type="button" class="nd-link-here">Play here</button><button type="button" class="nd-link-x" aria-label="Hide">'+X_ICON+'</button><i class="nd-link-line"></i><button type="button" class="nd-link-on">'+ON_ICON+'<span></span></button>';
       const im=x.querySelector('img');im.onerror=()=>{im.hidden=true};
       x.querySelector('.nd-link-pp').addEventListener('click',()=>{const c=other();if(c)toggleOn(c.id);paint()});
       x.querySelector('.nd-link-here').addEventListener('click',()=>{const c=other();if(c&&!job())takeFrom(c)});
       x.querySelector('.nd-link-read').addEventListener('click',()=>{const c=other();if(c)openFollow(c.id)});
+      x.querySelector('.nd-link-on').addEventListener('click',e=>{if(document.getElementById('nd-pop'))closePop();else W.__nd.devMenu(e.currentTarget.querySelector('span'))});
       x.querySelector('.nd-link-x').addEventListener('click',()=>{const c=other();if(c)L.hide[c.id]=1;paint()});
       document.documentElement.appendChild(x)}
     if(document.body)x.style.fontFamily=getComputedStyle(document.body).fontFamily;
@@ -761,14 +763,15 @@ if(W.__nd.linkGen!==GEN){W.__nd.linkGen=GEN;
     const now=Date.now(),t=at(o.s,o.at,now),im=x.querySelector('img');
     if(im.getAttribute('src')!==(o.s.art||null)){if(o.s.art){im.hidden=false;im.src=o.s.art}else{im.removeAttribute('src');im.hidden=true}}
     set('.nd-link-title',[o.s.book||o.s.part,o.s.chapter||(o.s.part!==o.s.book?o.s.part:'')].filter(Boolean).join(' · '));
-    set('.nd-link-sub span',M?(innerWidth<520?'':o.s.playing?'Playing on ':'Paused on ')+nameOf(o.id):innerWidth<520?fmtT(t)+(o.s.playing?' on ':' · paused on ')+nameOf(o.id):(o.s.playing?'Playing on ':'Paused on ')+nameOf(o.id)+' · '+fmtT(t)+(o.s.d?' / '+fmtT(o.s.d):''));
+    set('.nd-link-sub span',fmtT(t)+(o.s.d?' / '+fmtT(o.s.d):''));set('.nd-link-on span',(o.s.playing?'Playing on ':'Paused on ')+nameOf(o.id));
+    document.documentElement.classList.toggle('nd-on-other',!!M);
     const pp=x.querySelector('.nd-link-pp'),lbl=(o.s.playing?'Pause ':'Play ')+'on '+nameOf(o.id);if(pp.title!==lbl){pp.title=lbl;pp.setAttribute('aria-label',lbl);pp.innerHTML=o.s.playing?PAUSE_ICON:PLAY_ICON}
-    x.querySelector('.nd-link-read').hidden=!o.s.cid;x.classList.toggle('nd-two',!!o.s.cid&&!M);x.classList.toggle('nd-slim',!!M);if(M&&innerWidth>=900)x.querySelector('.nd-link-read').hidden=true;
+    x.querySelector('.nd-link-read').hidden=!o.s.cid;x.classList.toggle('nd-two',!!o.s.cid&&!M);x.classList.toggle('nd-slim',!!M);if(M&&innerWidth>=1024)x.querySelector('.nd-link-read').hidden=true;
     const h=x.querySelector('.nd-link-here');h.disabled=!!j;set('.nd-link-here',j?'Moving…':'Play here');
     x.querySelector('.nd-link-line').style.width=(o.s.d?Math.min(100,t/o.s.d*100):0)+'%';
     // sit just above whatever the site keeps at the bottom (player bar, tab bar)
     let top=innerHeight;for(const e of document.querySelectorAll('.nk-bar,.nk-mbar,.nk-mini,.nk-tabbar')){const r=e.getBoundingClientRect();if(r.height&&r.height<200&&r.top>innerHeight*.5&&r.bottom<=innerHeight+4&&r.top<top&&getComputedStyle(e).visibility!=='hidden')top=r.top}
-    const b=Math.round(innerHeight-top+8)+'px';if(x.style.bottom!==b)x.style.bottom=b}
+    const b=M?'':Math.round(innerHeight-top+8)+'px';if(x.style.bottom!==b)x.style.bottom=b}
   // ---- devices menu and window
   W.__nd.devMenu=anchor=>{if(!L.on){openDevices();return}
     const items=[],all=devs(),n=nowInfo(),o=other();
@@ -776,6 +779,7 @@ if(W.__nd.linkGen!==GEN){W.__nd.linkGen=GEN;
     if(o)items.push({label:'Play here',hint:'from '+nameOf(o.id),run:()=>takeFrom(o)});
     if(o&&o.s.cid)items.push({label:'Read along',hint:'follows '+nameOf(o.id),run:()=>openFollow(o.id)});
     if(mine())for(const id of Object.keys(all))items.push({label:'Play on '+all[id].name,run:()=>sendTo(id)});
+    if(o&&!L.hide[o.id])items.push({label:'Stop following '+nameOf(o.id),run:()=>{L.hide[o.id]=1;paint()}});
     items.push({sep:1},{label:'Manage devices…',run:openDevices});popMenu(anchor,'Devices',items)};
   let box=null;
   function openDevices(){L.err='';L.code='';box=ndModal('Your devices','See what’s playing on your other devices and move it to this one.');box.dataset.v='';if(L.on)L.view='';paintModal();paint()}
@@ -815,7 +819,7 @@ if(W.__nd.linkGen!==GEN){W.__nd.linkGen=GEN;
   L.synced=false;setTimeout(tick,0)}
 // ---------- app notifications inside Nutty's own notifications panel and /notifications page ----------
 // What's new, by version (shown once when the app updates).
-const ND_NOTES={'1.7.1':'While your other device plays, the player bar and read-along here now follow it and control it. No book open here? Tap Read along on the “Playing on” bar.','1.7.0':'Link your computer and iPhone (Account > Devices) to see what’s playing on the other one and move it over with Play here.','1.6.14':'Voice assistants on this computer, like Nicole, can start, resume and pause your books.','1.6.12':'iPhone: Siri. Say “Hey Siri, play <book> in Nutty” or “Hey Siri, resume Nutty”.','1.6.11':'iPhone: linking Discord no longer closes the app.','1.6.10':'iPhone: fixes the app closing after you link Discord.','1.6.9':'iPhone: the app’s settings (Discord status, sleep timer, stats) are now at the top of the Account tab.','1.6.8':'iPhone and iPad: the word-by-word highlight now shows in the full-screen player, and the app’s settings are on the Account tab.','1.6.7':'iPhone and iPad: read-along highlights each word as it’s read, and the lock screen, Control Center and headphone buttons can start a book again after it’s been paused for a while.','1.6.6':'Closing the window now keeps the app running in the tray (Quit is in the tray menu). You can also have it start with your computer, straight into the tray.','1.6.5':'Updates that only change how the app looks and works inside the window now apply while you listen, without restarting.','1.6.4':'App notifications (updates, sleep timer) now show up here, in Nutty’s own notifications, instead of popping up on your desktop.'};
+const ND_NOTES={'1.7.2':'A white strip under the player bar now shows which device is playing. Click it for your devices.','1.7.1':'While your other device plays, the player bar and read-along here now follow it and control it. No book open here? Tap Read along on the “Playing on” bar.','1.7.0':'Link your computer and iPhone (Account > Devices) to see what’s playing on the other one and move it over with Play here.','1.6.14':'Voice assistants on this computer, like Nicole, can start, resume and pause your books.','1.6.12':'iPhone: Siri. Say “Hey Siri, play <book> in Nutty” or “Hey Siri, resume Nutty”.','1.6.11':'iPhone: linking Discord no longer closes the app.','1.6.10':'iPhone: fixes the app closing after you link Discord.','1.6.9':'iPhone: the app’s settings (Discord status, sleep timer, stats) are now at the top of the Account tab.','1.6.8':'iPhone and iPad: the word-by-word highlight now shows in the full-screen player, and the app’s settings are on the Account tab.','1.6.7':'iPhone and iPad: read-along highlights each word as it’s read, and the lock screen, Control Center and headphone buttons can start a book again after it’s been paused for a while.','1.6.6':'Closing the window now keeps the app running in the tray (Quit is in the tray menu). You can also have it start with your computer, straight into the tray.','1.6.5':'Updates that only change how the app looks and works inside the window now apply while you listen, without restarting.','1.6.4':'App notifications (updates, sleep timer) now show up here, in Nutty’s own notifications, instead of popping up on your desktop.'};
 const vcmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d<0?-1:1}return 0};
 const ago=t=>{const s=Math.max(0,(Date.now()-t)/1000);if(s<60)return 'Just now';if(s<3600)return Math.floor(s/60)+'m ago';if(s<86400)return Math.floor(s/3600)+'h ago';return Math.floor(s/86400)+'d ago'};
 if(W.__nd.notesGen!==GEN){W.__nd.notesGen=GEN;const KEY='nd:notes';

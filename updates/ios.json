@@ -1,22 +1,22 @@
 {
-  "version": "1.7.1",
+  "version": "1.7.2",
   "files": [
     {
       "name": "nd.js",
-      "path": "ios/1.7.1/nd.js",
-      "sha256": "0e545e298f3ddab409833d1dba369d36d05b87662aca9129ffc0038c6534615c"
+      "path": "ios/1.7.2/nd.js",
+      "sha256": "6a4553a7af00e57702a8284b60c97b55e129a9e0a6c97859357c00cb346d1ce8"
     },
     {
       "name": "nd.css",
-      "path": "ios/1.7.1/nd.css",
-      "sha256": "94cd6503e7ae6555f3b7f9f5b590c3aee16cc568e81decad42c574c6ebb01eac"
+      "path": "ios/1.7.2/nd.css",
+      "sha256": "0cd8f7ba2143e8d24a5f342b5e1e7885642a6b06739cc5b574e4910a0a0258ec"
     },
     {
       "name": "spotify-style.css",
-      "path": "ios/1.7.1/spotify-style.css",
+      "path": "ios/1.7.2/spotify-style.css",
       "sha256": "c0aa4e7f6b53363ef71e6d00fe589510d648b352e954e53aea86270387727963"
     }
   ],
-  "notes": "The player bar and read-along now follow and control the book playing on your other device.",
+  "notes": "A white strip under the player bar shows which device is playing.",
   "date": "2026-12-27"
 }

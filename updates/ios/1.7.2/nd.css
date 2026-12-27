@@ -219,4 +219,47 @@ html::-webkit-scrollbar{display:none !important;width:0 !important}
 .nd-dev-item b,.nd-dev-item small{display:block}
 .nd-dev-item b{font-size:15px;font-weight:600}
 .nd-dev-item small{margin-top:2px;font-size:12.5px;color:rgba(255,255,255,.6)}
-@media (max-width:519px){#nd-link{gap:4px;padding-left:12px}.nd-link-art{display:none}.nd-link-x{margin-left:0}}
+.nd-link-read{flex:none;display:flex;align-items:center;gap:7px;height:36px;padding:0 14px 0 12px;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:transparent;color:#fff;font:inherit;font-size:13.5px;font-weight:600;white-space:nowrap;cursor:pointer}
+.nd-link-read:hover{background:rgba(255,255,255,.1)}
+@media (max-width:519px){#nd-link{gap:4px;padding-left:12px}.nd-link-art{display:none}.nd-link-x{margin-left:0}
+  #nd-link.nd-two{flex-wrap:wrap;row-gap:8px}#nd-link.nd-two .nd-link-mid{flex:1 1 calc(100% - 50px)}#nd-link.nd-two .nd-link-x{order:1}#nd-link.nd-two .nd-link-read,#nd-link.nd-two .nd-link-pp,#nd-link.nd-two .nd-link-here{order:2}#nd-link.nd-two .nd-link-pp{margin-left:auto}}
+/* read along with the other device */
+#nd-follow{position:fixed;inset:0;z-index:2147482500;display:flex;flex-direction:column;background:#0c0c0c;color:#fff;-webkit-app-region:no-drag}
+#nd-follow [hidden]{display:none}
+.nd-fo-head{display:flex;align-items:center;gap:12px;padding:14px 12px 12px 20px;border-bottom:1px solid rgba(255,255,255,.08)}
+html:not(.nd-mac) .nd-fo-head{padding-right:calc(12px + var(--nd-fo-gap,0px))}
+.nd-fo-mid{flex:1;min-width:0}
+.nd-fo-head .nd-link-title{font-size:16px}
+.nd-fo-head .nd-link-sub{font-size:13px}
+.nd-fo-lines{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:35vh max(22px,calc(50vw - 420px));-webkit-overflow-scrolling:touch}
+.nd-fo-line{margin:0 0 14px;font-size:clamp(20px,2.2vw + 12px,28px);line-height:1.45;font-weight:600;color:rgba(255,255,255,.38);cursor:pointer}
+.nd-fo-line .nd-said,.nd-fo-line .nd-word{color:#fff}
+.nd-fo-line .nd-word{background:rgba(255,255,255,.18);border-radius:5px;box-shadow:0 0 0 3px rgba(255,255,255,.18)}
+.nd-fo-line.nd-now{color:rgba(255,255,255,.62)}
+.nd-fo-msg{text-align:center;font-size:15px;color:rgba(255,255,255,.65)}
+.nd-fo-back{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);height:38px;padding:0 18px;border:0;border-radius:999px;background:#fff;color:#111;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
+.nd-fo-foot{display:flex;align-items:center;justify-content:center;gap:12px;padding:12px 16px 14px;border-top:1px solid rgba(255,255,255,.08)}
+.nd-fo-foot .nd-fo-pp{width:48px;height:48px;background:rgba(255,255,255,.12)}
+.nd-fo-skip{width:48px;height:44px;border:0;border-radius:999px;background:transparent;color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.nd-fo-foot .nd-link-here{height:42px;padding:0 20px;margin-left:8px}
+#nd-follow button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+/* the white "Playing on" strip: the foot of the card, or on its own under Nutty's bar */
+.nd-link-on{flex:none;order:3;width:calc(100% + 16px);height:28px;margin:1px -8px -9px;padding:0 14px;border:0;background:#fff;color:#000;display:flex;align-items:center;justify-content:flex-end;gap:8px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.nd-link-on span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nd-link-on svg{flex:none}
+#nd-link{flex-wrap:wrap}
+#nd-link .nd-link-mid{flex:1 1 0}
+#nd-link .nd-link-line{bottom:28px}
+@media (max-width:519px){.nd-link-on{width:calc(100% + 20px);margin-left:-12px}}
+/* Nutty's own bar follows the other device: make room under it for the strip */
+html.nd-on-other{--nd-on-h:28px}
+#nd-link.nd-slim{left:0;right:0;bottom:0;transform:none;width:100%;max-width:none;height:28px;padding:0 6px 0 16px;gap:16px;flex-wrap:nowrap;border:0;border-radius:0;box-shadow:none;background:#fff;color:#000}
+#nd-link.nd-slim .nd-link-art,#nd-link.nd-slim .nd-link-mid,#nd-link.nd-slim .nd-link-pp,#nd-link.nd-slim .nd-link-x,#nd-link.nd-slim .nd-link-line{display:none}
+#nd-link.nd-slim .nd-link-here,#nd-link.nd-slim .nd-link-read{order:0;height:100%;margin:0;padding:0;border:0;border-radius:0;background:none;color:#000;font-size:13px;font-weight:700}
+#nd-link.nd-slim .nd-link-read svg{display:none}
+#nd-link.nd-slim .nd-link-here:hover,#nd-link.nd-slim .nd-link-read:hover,#nd-link.nd-slim .nd-link-on:hover{text-decoration:underline}
+#nd-link.nd-slim .nd-link-on{flex:1;min-width:0;width:auto;height:100%;margin:0;padding:0 10px}
+#nd-link.nd-slim button:focus-visible{outline-color:#000;outline-offset:-3px}
+@media (min-width:1024px){html.nd-on-other{--bar-size:112px !important}html.nd-on-other .nk-bar{padding-bottom:28px !important}}
+@media (max-width:1023.9px){html.nd-on-other{--nd-on-h:32px;--mini-size:100px !important}html.nd-on-other .nk-mini{margin-bottom:32px}
+  #nd-link.nd-slim{height:32px;bottom:calc(var(--nav-h,0px) + env(safe-area-inset-bottom,0px))}}

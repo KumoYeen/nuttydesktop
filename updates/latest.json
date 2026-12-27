@@ -1,9 +1,9 @@
 {
-  "version": "1.7.1",
-  "bundle": "app-1.7.1.bundle",
-  "sha256": "3d07bce893e86e3fd9243565c7263b7008e7a58bdce8dd5a6fe83088541de57a",
+  "version": "1.7.2",
+  "bundle": "app-1.7.2.bundle",
+  "sha256": "8eb3b65047970b2cdafd0148f320b086106a8216d96bda1eef340d8de7cb193c",
   "minBoot": 1,
-  "notes": "The player bar and read-along now follow and control the book playing on your other device.",
+  "notes": "A white strip under the player bar shows which device is playing.",
   "date": "2026-12-27",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }
