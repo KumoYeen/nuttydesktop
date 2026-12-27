@@ -60,6 +60,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         }
         webView.load(URLRequest(url: start))
         NowPlaying.shared.start(webView: webView)
+        DeviceLink.shared.toPage = { [weak self] event in
+            guard let self = self, let url = self.webView.url, Self.isSite(url),
+                  let data = try? JSONSerialization.data(withJSONObject: event), let json = String(data: data, encoding: .utf8) else { return }
+            self.webView.evaluateJavaScript("window.__nd&&window.__nd.linkIn&&window.__nd.linkIn(\(json));0", completionHandler: nil)
+        }
+        DeviceLink.shared.start()
 
         NotificationCenter.default.addObserver(self, selector: #selector(willEnterForeground),
                                                name: UIApplication.willEnterForegroundNotification, object: nil)
@@ -100,7 +106,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             menu:function(){window.webkit.messageHandlers.nd.postMessage({action:'settings'});},
             action:function(n){window.webkit.messageHandlers.nd.postMessage({action:String(n)});},
             bottom:function(c){window.webkit.messageHandlers.nd.postMessage({action:'bottom',color:String(c)});},
-            now:function(s){var m={};for(var k in s)m[k]=s[k];m.action='now';window.webkit.messageHandlers.nd.postMessage(m);}
+            now:function(s){var m={};for(var k in s)m[k]=s[k];m.action='now';window.webkit.messageHandlers.nd.postMessage(m);},
+            link:function(op,data){window.webkit.messageHandlers.nd.postMessage({action:'link',op:String(op),data:data===undefined?null:data});}
           };
         })();
         """
@@ -126,6 +133,11 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             }
         case "updates": checkForUpdates(manual: true)
         case "now": NowPlaying.shared.update(body)
+        case "link":
+            // only Nutty's own page may reach your other devices, not a sign-in or checkout page
+            guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.`protocol` == "https",
+                  let url = URL(string: "https://" + message.frameInfo.securityOrigin.host), Self.isSite(url) else { return }
+            DeviceLink.shared.act((body["op"] as? String) ?? "", body["data"])
         default: showSettings()
         }
     }

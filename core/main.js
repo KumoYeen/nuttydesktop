@@ -1,7 +1,9 @@
 // Nutty Audiobooks desktop: an unofficial, personal desktop window for https://nutty-audiobooks.app
 // It loads the real site (your account, Premium, downloads and read-along all come from the site itself).
-const { app, BrowserWindow, Menu, Tray, shell, nativeImage, nativeTheme, session, ipcMain, dialog, screen } = require('electron');
+const { app, BrowserWindow, Menu, Tray, shell, nativeImage, nativeTheme, session, ipcMain, dialog, screen, net, powerMonitor } = require('electron');
+const { DeviceLink } = require('./link');
 const { DiscordPresence } = require('./discord');
+const os = require('os');
 const path = require('path');
 const fs = require('fs');
 
@@ -279,6 +281,27 @@ function voiceCommand(argv) {
   attempt(40); // the app or the book's page may still be loading
   return true;
 }
+// ---------- your other devices ----------
+// Shows what's playing on your linked iPhone or computer and moves playback between them. link.js carries
+// the (encrypted) messages; page/nd.js decides what to send and show.
+let link = null;
+function startLink() {
+  link = new DeviceLink({
+    fetch: (u, o) => net.fetch(u, o), cfg: state.link, name: os.hostname().replace(/\.local$/i, '').slice(0, 40) || 'Computer',
+    save: (cfg) => { state.link = cfg; saveState(); },
+    toPage: (ev) => { if (win && !win.isDestroyed() && isSite(win.webContents.getURL())) run(`window.__nd&&window.__nd.linkIn&&window.__nd.linkIn(${JSON.stringify(ev)});0`); },
+  });
+  powerMonitor.on('resume', () => link.wake());
+}
+ipcMain.on('link', (e, op, data) => { if (link && win && e.sender === win.webContents && e.senderFrame === e.sender.mainFrame && isSite(e.sender.getURL())) link.act(op, data); });
+// quitting while a book plays: tell the other devices it stopped (or they'd show it as playing for a while)
+let linkBye = false;
+app.on('before-quit', (e) => {
+  const st = link && link.lastSent; if (linkBye || !st || !st.s || !st.s.playing) return;
+  linkBye = true; e.preventDefault();
+  const t = st.s.t + ((Date.now() - st.at) / 1000) * (st.s.rate || 1);
+  Promise.race([link.send({ k: 'state', s: { ...st.s, t: Math.min(t, st.s.d || t), playing: false } }), new Promise((f) => setTimeout(f, 1500))]).finally(() => app.quit());
+});
 function openDiscordSettings() {
   if (settingsWin && !settingsWin.isDestroyed()) { settingsWin.show(); settingsWin.focus(); return; }
   settingsWin = new BrowserWindow({
@@ -836,6 +859,7 @@ app.whenReady().then(() => {
   } catch {}
 
   if (LOGIN_OK && state.openAtLogin && process.platform === 'win32' && !loginOn()) setLogin(true);
+  startLink();
   createWindow();
   try { writePlaces(null); } catch {}
   voiceCommand(process.argv);

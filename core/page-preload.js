@@ -13,4 +13,5 @@ const ACTIONS = ['menu', 'themes', 'discord', 'updates', 'mini', 'restart'];
 contextBridge.exposeInMainWorld('ndApp', {
   menu: (x, y) => ipcRenderer.send('app-menu', x, y),
   action: (name, x, y) => { if (ACTIONS.includes(name)) ipcRenderer.send('app-action', name, x, y); },
+  link: (op, data) => ipcRenderer.send('link', String(op), data), // your other devices (main.js, link.js)
 });
