@@ -9,7 +9,7 @@ const GEN=String(window.__ndCodeVer||window.__ndFeat||'0');const NEWGEN=W.__nd.g
 const live=()=>W.__nd.gen===GEN;
 const on=(t,type,fn,o)=>{if(t)t.addEventListener(type,function(e){if(!live())return;return fn.call(this,e)},o)};
 if(NEWGEN&&HADGEN){try{
-  for(const x of document.querySelectorAll('#nd-acct,#nd-app-card,#nd-bar-tools,#nd-bell-badge,#nd-find,#nd-menu,#nd-modal,#nd-np-grip,#nd-np-tools,#nd-pop,#nd-ra-btn,#nd-find-btn,#nd-link,#nd-sb,#nd-side,#nd-strip,#nd-toast,#nd-wbw-box,.nd-app-note,.nd-app-list'))x.remove();
+  for(const x of document.querySelectorAll('#nd-acct,#nd-app-card,#nd-bar-tools,#nd-bell-badge,#nd-find,#nd-menu,#nd-modal,#nd-np-grip,#nd-np-tools,#nd-pop,#nd-ra-btn,#nd-find-btn,#nd-link,#nd-follow,#nd-sb,#nd-side,#nd-strip,#nd-toast,#nd-wbw-box,.nd-app-note,.nd-app-list'))x.remove();
   if(window.CSS&&CSS.highlights)['nd-spoken','nd-word','nd-find','nd-find-cur'].forEach(k=>CSS.highlights.delete(k));
   W.__nd.sideKey='';W.__nd.wbwKey='';W.__nd.popList=null;W.__nd.pageList=null}catch(e){}}
 const gap=()=>{const o=navigator.windowControlsOverlay;if(o&&o.visible){const r=o.getTitlebarAreaRect();return Math.max(0,innerWidth-(r.x+r.width))}return (window.__ndGapFallback||0)};
@@ -364,7 +364,7 @@ if(W.__nd.statsGen!==GEN){W.__nd.statsGen=GEN;if(W.__nd.stats&&W.__nd.stats.save
       const cut=dayKey(new Date(Date.now()-400*864e5));for(const k of Object.keys(st.days))if(k<cut)delete st.days[k];
       localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
   const stid=setInterval(()=>{if(!live()){clearInterval(stid);return}const now=Date.now(),dt=Math.min(2,Math.max(0,(now-last)/1000));last=now;
-    const n=nowInfo();if(!n||!n.playing||n.a.readyState<3)return;
+    const n=nowInfo();if(!n||!n.playing||n.a.readyState<3||W.__nd.mirror)return;
     const k=dayKey();st.days[k]=(st.days[k]||0)+dt;
     const name=n.book||n.part||'Unknown';const e=st.books[name]||(st.books[name]={s:0});e.s+=dt;e.last=now;if(n.art&&n.art.length<500)e.art=n.art;
     dirty+=dt;if(dirty>=15)save()},1000);
@@ -493,7 +493,7 @@ W.__nd.openStats=openStats;W.__nd.openShortcuts=openShortcuts;
     return 'clicked'};
 if(ND_IOS){
   let last='',lastAt=0;
-  function nowPost(force){if(!live()||!window.ndApp||typeof window.ndApp.now!=='function')return;
+  function nowPost(force){if(!live()||W.__nd.mirror||!window.ndApp||typeof window.ndApp.now!=='function')return;
     const n=nowInfo();let st;
     if(!n||!n.src)st={has:false};
     else{const art=(()=>{try{return n.art&&n.art.length<2000?new URL(n.art,location.href).href:''}catch(e){return ''}})();
@@ -528,25 +528,32 @@ if(W.__nd.linkGen!==GEN){W.__nd.linkGen=GEN;
   const siteUrl=h=>{if(!h)return '';try{const u=new URL(h,location.href);return u.origin===location.origin?u.href:''}catch(e){return ''}};
   const picUrl=h=>{if(!h)return '';try{const u=new URL(h,location.href);return u.protocol==='https:'&&u.href.length<700?u.href:''}catch(e){return ''}};
   const num=x=>typeof x==='number'&&isFinite(x)?x:0;
+  // the player's own data: the part being played, the book's parts and how to play one
+  function barProps(){const bar=document.querySelector('.nk-bar');if(!bar)return null;
+    const k=Object.keys(bar).find(x=>x.indexOf('__reactFiber$')===0);let f=k&&bar[k];
+    for(let i=0;f&&i<60;i++,f=f.return){const c=f.memoizedProps;if(c&&Array.isArray(c.chapters)&&typeof c.onPlayPart==='function')return c}
+    return null}
+  const cidOf=x=>typeof x==='string'&&/^[A-Za-z0-9-]{1,64}$/.test(x)?x:'';
   // ---- what's playing here
-  function mine(){const n=nowInfo();if(!n||!n.src||!n.part||/\(preview\)/i.test(n.part))return null;
+  function mine(){if(M)return null;const n=nowInfo();if(!n||!n.src||!n.part||/\(preview\)/i.test(n.part))return null;
     const a=document.querySelector('.nk-bar__title');const h=a&&a.getAttribute('href');
-    return {playing:n.playing,book:cut(n.book,200),part:cut(n.part,200),chapter:cut(n.chapter,200),t:Math.round(n.t*10)/10,d:Math.round(n.d*10)/10,rate:n.rate,art:picUrl(n.art),href:h?siteUrl(h).slice(0,500):''}}
+    let tr=null;try{tr=(barProps()||{}).track}catch(e){}// which read-along text goes with it
+    return {cid:tr&&tr.subtitleUrl?cidOf(tr.chapterId):'',playing:n.playing,book:cut(n.book,200),part:cut(n.part,200),chapter:cut(n.chapter,200),t:Math.round(n.t*10)/10,d:Math.round(n.d*10)/10,rate:n.rate,art:picUrl(n.art),href:h?siteUrl(h).slice(0,500):''}}
   const at=(s,t0,now)=>{const t=s.t+(s.playing?Math.max(0,now-t0)/1000*(s.rate||1):0);return s.d>0?Math.min(s.d,t):t};
   let quietUntil=Date.now()+6000,lastSend=0,due=0;
   // Sent when something changes (play, pause, a jump, a new chapter), plus every 10 minutes while playing;
   // the other device works out the position in between. The free service allows 250 messages a day.
-  function report(force){if(!L.on)return;const now=Date.now(),s=mine(),was=jget(SENT);
+  function report(force,re){if(!L.on)return;const now=Date.now(),s=mine(),was=jget(SENT);
     if(!s&&!(was&&was.s.playing))return;
     if(!s||!s.playing){// a page that is still loading isn't "stopped"; and a book that was only opened isn't news
       if(!was||!was.s.playing||(now<quietUntil&&!force))return}
     const cur=s||{...was.s,playing:false,t:at(was.s,was.at,Math.min(now,was.seen||now))};
-    const key=[cur.playing,cur.book,cur.part,cur.chapter,cur.rate].join('|');
+    const key=[cur.playing,cur.book,cur.part,cur.chapter,cur.rate,cur.cid].join('|');
     const jump=!was||Math.abs(at(was.s,was.at,now)-cur.t)>5;
     if(was&&key===was.key&&!jump&&now-was.at<BEAT){due=0;if(!was.seen||now-was.seen>5000){was.seen=now;jset(SENT,was)}return}
     if(!due)due=now+(was&&was.s.playing!==cur.playing?300:1500);// let a run of skips settle
     if(!force&&(now<due||now-lastSend<2500))return;
-    due=0;lastSend=now;jset(SENT,{s:cur,at:now,key:key,seen:now});send({k:'state',s:cur})}
+    due=0;lastSend=now;jset(SENT,{s:cur,at:now,key:key,seen:now});send(re?{k:'state',s:cur,re:1}:{k:'state',s:cur})}
   // ---- the other devices
   const devs=()=>{const d=jget(DEVS);return d&&typeof d==='object'?d:{}};
   function sawDev(id,name){const d=devs(),was=d[id];if(!was||was.name!==name||Date.now()-was.at>60000){d[id]={name:name,at:Date.now()};jset(DEVS,d)}return !was}
@@ -560,7 +567,7 @@ if(W.__nd.linkGen!==GEN){W.__nd.linkGen=GEN;
     return best}
   const hello=want=>{jset(HELLO,Date.now());send({k:'hi',want:!!want})};
   function readState(s){if(!s||typeof s!=='object'||!s.part)return null;
-    return {playing:!!s.playing,book:cut(s.book,200),part:cut(s.part,200),chapter:cut(s.chapter,200),t:Math.max(0,num(s.t)),d:Math.max(0,num(s.d)),rate:Math.min(4,Math.max(.25,num(s.rate)||1)),art:picUrl(s.art),href:siteUrl(s.href||'')}}
+    return {cid:cidOf(s.cid),playing:!!s.playing,book:cut(s.book,200),part:cut(s.part,200),chapter:cut(s.chapter,200),t:Math.max(0,num(s.t)),d:Math.max(0,num(s.d)),rate:Math.min(4,Math.max(.25,num(s.rate)||1)),art:picUrl(s.art),href:siteUrl(s.href||'')}}
   // the app calls this with news from the other devices
   W.__nd.linkIn=ev=>{if(!live()||!ev)return;
     if(ev.type==='status'){const was=L.on;L.on=!!ev.on;L.id=ev.id;L.name=ev.name;L.state=ev.state;
@@ -575,30 +582,33 @@ if(W.__nd.linkGen!==GEN){W.__nd.linkGen=GEN;
     const fresh=sawDev(id,cut(m.n,40)||'Device');
     if(m.k==='hi'){if(m.want){send({k:'hi'});if(now-ev.at<60000){const s=mine();if(s&&s.playing)report2()}}}
     else if(m.k==='state'){const s=readState(m.s),was=L.play[id];
-      if(s&&(!was||num(m.q)>was.q)){if(s.playing&&(!was||!was.s.playing))delete L.hide[id];L.play[id]={s:s,at:Math.min(now,num(ev.at)||now),q:num(m.q)}}}
-    else if(m.k==='cmd'&&m.to===L.id&&now-ev.at<30000)obey(m,id);
+      if(s&&(!was||num(m.q)>was.q)){if(s.playing&&(!was||!was.s.playing))delete L.hide[id];{
+        if(L.askAt&&m.re){const trip=now-L.askAt;if(trip<4000)L.lag=trip/2;L.askAt=0}
+        const a=Math.min(now,num(ev.at)||now);L.play[id]={s:s,at:now-a<300?a-(L.lag||0):a,q:num(m.q),heard:now}}}}
+    else if(m.k==='cmd'&&m.to===L.id&&now-ev.at<30000)obey(m,id,num(ev.at)||now);
     if(fresh)paintModal();paint()};
-  const report2=()=>{const w=jget(SENT);if(w){w.at=0;jset(SENT,w)}report(true)};
-  function obey(m,from){const c=m.c;
+  const report2=re=>{const w=jget(SENT);if(w){w.at=0;jset(SENT,w)}report(true,re)};
+  function obey(m,from,sent){const c=m.c,now=Date.now();
+    if(M){if(c==='play'&&now-sent<8000){L.hide[M.id]=1;mirrorOff()}else if(c!=='take')return}
+    if(c==='play'&&now-sent>8000)return;
     if(c==='pause'||c==='play'){W.__nd.remote(c);setTimeout(()=>report(true),700)}
+    else if(c==='seek'){W.__nd.remote('seek',num(m.v));setTimeout(report2,400)}
+    else if(c==='sync'){if(mine())report2(true)}
     else if(c==='take'){const s=readState(m.s);if(s)begin(s,Date.now(),from)}}
   const cmd=(id,c,x)=>send(Object.assign({k:'cmd',to:id,c:c},x||{}));
   // ---- moving playback here: open the same book and part, go to the same spot, play, then pause the other device.
   // The other device keeps playing until this one has started, so nothing is lost if the book can't be opened.
   // Kept in sessionStorage because opening the book can reload the page.
-  function begin(s,t0,from){jset(JOB,{s:s,at:t0,from:from,till:Date.now()+45000,tries:0,part:0},sessionStorage);
+  function begin(s,t0,from){mirrorOff();jset(JOB,{s:s,at:t0,from:from,till:Date.now()+45000,tries:0,part:0},sessionStorage);
     ndToast('Moving '+(s.book||s.part)+' here…');step();paint()}
   const job=()=>{const j=jget(JOB,sessionStorage);return j&&j.s?j:null};
   const endJob=()=>{jset(JOB,null,sessionStorage);paint()};
   // several parts can share a title (a remake next to the original): take the one with the closest length
   const closest=(list,d,len)=>d>0?[...list].sort((a,b)=>Math.abs((len(a)||0)-d)-Math.abs((len(b)||0)-d))[0]:list[0];
-  function pickPart(s,pos){const want=norm(s.part),bar=document.querySelector('.nk-bar');if(!bar)return '';
-    const k=Object.keys(bar).find(x=>x.indexOf('__reactFiber$')===0);let f=k&&bar[k];
-    for(let i=0;f&&i<60;i++,f=f.return){const c=f.memoizedProps;if(!c||!Array.isArray(c.chapters)||typeof c.onPlayPart!=='function')continue;
-      const hits=c.chapters.filter(x=>norm(x.title)===want);if(!hits.length)return '';
-      const p=closest(hits,s.d,x=>x.duration_minutes*60);if(p.locked)return 'locked';
-      c.onPlayPart(p,{position:Math.floor(pos),autoplay:true});return 'ok'}
-    return ''}
+  function pickPart(s,pos){const want=norm(s.part),c=barProps();if(!c)return '';
+    let hits=c.chapters.filter(x=>s.cid&&x.id===s.cid);if(!hits.length)hits=c.chapters.filter(x=>norm(x.title)===want);if(!hits.length)return '';
+    const p=closest(hits,s.d,x=>x.duration_minutes*60);if(p.locked)return 'locked';
+    c.onPlayPart(p,{position:Math.floor(pos),autoplay:true});return 'ok'}
   // the part's own play button on the book's page
   function partBtn(s){try{if(new URL(s.href).pathname!==location.pathname)return null}catch(e){return null}
     const want=norm('Play '+s.part);return [...document.querySelectorAll('main button[aria-label^="Play "]')].find(b=>!b.disabled&&norm(b.getAttribute('aria-label'))===want)||null}
@@ -618,7 +628,7 @@ if(W.__nd.linkGen!==GEN){W.__nd.linkGen=GEN;
       if(!j.good){j.good=now;jset(JOB,j,sessionStorage);return}
       if(now-j.good<600)return;
       endJob();cmd(j.from,'pause');const q=L.play[j.from];if(q)q.s={...q.s,t:at(q.s,q.at,now),playing:false},q.at=now;L.hide[j.from]=1;
-      report2();ndToast('Playing on this device.');return}
+      if(F.open)closeFollow();report2();ndToast('Playing on this device.');return}
     j.good=0;
     if(n&&n.src&&norm(n.book)===norm(j.s.book)){// right book, wrong part
       if(now-j.part>4000){j.part=now;let r='';try{r=pickPart(j.s,at(j.s,j.at,now))}catch(e){}
@@ -633,17 +643,117 @@ if(W.__nd.linkGen!==GEN){W.__nd.linkGen=GEN;
     cmd(id,'take',{s:s});ndToast('Asking '+nameOf(id)+' to play…');const t0=Date.now();
     const iv=setInterval(()=>{const p=L.play[id];if(p&&p.s.playing&&p.at>t0){clearInterval(iv);ndToast('Playing on '+nameOf(id)+'.')}
       else if(Date.now()-t0>25000){clearInterval(iv);ndToast(nameOf(id)+' didn’t answer. Open Nutty on it, then try again.')}},500)}
+  // ---- read along with the other device: Nutty's own read-along text for that part, following the sound over there
+  const F=L.follow||(L.follow={});F.open=false;
+  const TEXT_ICON='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 11h16M4 16h9"/></svg>';
+  const secs=x=>{const p=String(x||'').trim().replace(',','.').split(':').map(Number);return p.length&&p.every(isFinite)?p.reduce((a,b)=>a*60+b,0):NaN};
+  function readCues(t){const out=[];for(const block of String(t||'').replace(/\r\n/g,'\n').split(/\n\s*\n/)){const ls=block.trim().split('\n'),i=ls.findIndex(l=>l.includes('-->'));if(i<0)continue;
+      const [a,b]=ls[i].split('-->'),s=secs(a),e=secs(b.trim().split(/\s+/)[0]),x=ls.slice(i+1).join(' ').trim();if(x&&isFinite(s))out.push({start:s,end:isFinite(e)?e:s,text:x})}
+    return out}
+  // ask for the exact position, and time the answer so the delay on the way can be taken off
+  function askSync(){const o=F.open&&L.play[F.id];if(!o||document.hidden)return;L.askAt=Date.now();cmd(F.id,'sync')}
+  function closeFollow(){F.open=false;const x=document.getElementById('nd-follow');if(x)x.remove();clearInterval(F.timer);if(F.lock){try{F.lock.release()}catch(e){}F.lock=null}paint()}
+  const keepAwake=()=>{try{if(navigator.wakeLock&&!document.hidden)navigator.wakeLock.request('screen').then(l=>{if(F.open)F.lock=l;else l.release()}).catch(()=>{})}catch(e){}};
+  const say=t=>{const b=document.querySelector('#nd-follow .nd-fo-lines');if(b){b.textContent='';b.appendChild(el('div','nd-fo-msg',t))}F.cues=[];F.cur=-1};
+  async function loadCues(cid){F.cid=cid;say('Loading the text…');
+    try{const r=await fetch('/api/subtitle/'+cid);if(F.cid!==cid||!F.open)return;
+      if(r.status===401||r.status===403){say('Read-along isn’t available on this account.');return}
+      if(!r.ok)throw 0;const cues=readCues(await r.text());if(F.cid!==cid||!F.open)return;if(!cues.length)throw 0;
+      const b=document.querySelector('#nd-follow .nd-fo-lines');b.textContent='';const fr=document.createDocumentFragment();
+      cues.forEach((c,i)=>{const p=el('p','nd-fo-line',c.text);p.dataset.i=i;fr.appendChild(p)});b.appendChild(fr);F.cues=cues;F.cur=-1;F.free=false}
+    catch(e){if(F.cid===cid&&F.open)say('The read-along text could not be loaded.')}}
+  function openFollow(id){const o=L.play[id];if(!o)return;closeFollow();F.open=true;F.id=id;F.cid='';F.free=false;F.cues=[];F.cur=-1;
+    const x=el('div');x.id='nd-follow';x.setAttribute('role','dialog');x.setAttribute('aria-label','Read along');
+    x.innerHTML='<div class="nd-fo-head"><div class="nd-fo-mid"><div class="nd-link-title"></div><div class="nd-link-sub">'+DEV_ICON+'<span></span></div></div><button type="button" class="nd-link-pp nd-fo-x" aria-label="Close">'+X_ICON+'</button></div><div class="nd-fo-lines"></div><button type="button" class="nd-fo-back" hidden>Back to the narrator</button><div class="nd-fo-foot"><button type="button" class="nd-fo-skip" data-v="-10" aria-label="Back 10 seconds">−10</button><button type="button" class="nd-link-pp nd-fo-pp"></button><button type="button" class="nd-fo-skip" data-v="10" aria-label="Forward 10 seconds">+10</button><button type="button" class="nd-link-here">Play here</button></div>';
+    if(document.body)x.style.fontFamily=getComputedStyle(document.body).fontFamily;x.style.setProperty('--nd-fo-gap',gap()+'px');
+    document.documentElement.appendChild(x);const box=x.querySelector('.nd-fo-lines');
+    x.querySelector('.nd-fo-x').addEventListener('click',closeFollow);
+    x.querySelector('.nd-fo-pp').addEventListener('click',()=>{toggleOn(F.id);paintFollow()});
+    for(const b of x.querySelectorAll('.nd-fo-skip'))b.addEventListener('click',()=>{const p=L.play[F.id];if(p)seekOn(F.id,at(p.s,p.at,Date.now())+ +b.dataset.v)});
+    x.querySelector('.nd-link-here').addEventListener('click',()=>{const p=L.play[F.id];if(p&&!job())takeFrom({id:F.id,s:p.s,at:p.at})});
+    x.querySelector('.nd-fo-back').addEventListener('click',()=>{F.free=false;F.cur=-1});
+    const free=()=>{F.free=true};box.addEventListener('wheel',free,{passive:true});box.addEventListener('touchmove',free,{passive:true});
+    box.addEventListener('click',e=>{const p=e.target.closest&&e.target.closest('.nd-fo-line'),c=p&&F.cues[p.dataset.i];if(c){F.free=false;seekOn(F.id,c.start)}});
+    keepAwake();askSync();clearInterval(F.timer);F.timer=setInterval(()=>{if(!live()){clearInterval(F.timer);return}askSync()},300000);
+    paint();const loop=()=>{if(!live()||!F.open||F.box!==x)return;try{paintFollow()}catch(e){}requestAnimationFrame(loop)};F.box=x;loop()}
+  function toggleOn(id){const p=L.play[id];if(!p)return;const now=Date.now(),go=!p.s.playing;cmd(id,go?'play':'pause');p.s={...p.s,t:at(p.s,p.at,now),playing:go};p.at=now}
+  let seekT=0;function seekOn(id,t){const p=L.play[id];if(!p)return;t=Math.max(0,p.s.d?Math.min(p.s.d-1,t):t);p.s={...p.s,t:t};p.at=Date.now();
+    // dragging the bar moves it many times: send where it ends up
+    clearTimeout(seekT);seekT=setTimeout(()=>{const q=L.play[id];if(q)cmd(id,'seek',{v:Math.round(at(q.s,q.at,Date.now())*10)/10})},300)}
+  function paintFollow(){const x=F.box,o=L.play[F.id];if(!x||!x.isConnected)return;if(!o||!L.on){closeFollow();return}
+    const s=o.s,now=Date.now(),t=at(s,o.at,now),set=(q,v)=>{const e=x.querySelector(q);if(e.textContent!==v)e.textContent=v};
+    set('.nd-link-title',[s.book||s.part,s.chapter].filter(Boolean).join(' · '));
+    set('.nd-link-sub span',(s.playing?'Following ':'Paused on ')+nameOf(F.id)+' · '+fmtT(t));
+    const pp=x.querySelector('.nd-fo-pp'),lbl=(s.playing?'Pause ':'Play ')+'on '+nameOf(F.id);if(pp.title!==lbl){pp.title=lbl;pp.setAttribute('aria-label',lbl);pp.innerHTML=s.playing?PAUSE_ICON:PLAY_ICON}
+    const h=x.querySelector('.nd-link-here'),j=!!job();h.disabled=j;set('.nd-link-here',j?'Moving…':'Play here');
+    if(s.cid&&s.cid!==F.cid)loadCues(s.cid);else if(!s.cid&&F.cid!=='none'){F.cid='none';say('This part has no read-along text, or '+nameOf(F.id)+' needs the latest Nutty update.')}
+    x.querySelector('.nd-fo-back').hidden=!F.free||!F.cues.length;
+    if(!F.cues.length)return;const cues=F.cues;let lo=0,hi=cues.length-1,i=0;while(lo<=hi){const m=(lo+hi)>>1;if(cues[m].start<=t){i=m;lo=m+1}else hi=m-1}
+    const box=x.querySelector('.nd-fo-lines');
+    if(i!==F.cur){const was=box.querySelector('.nd-now');if(was){was.classList.remove('nd-now');was.textContent=cues[was.dataset.i].text}
+      const jump=F.cur<0||Math.abs(i-F.cur)>6;F.cur=i;const p=box.children[i],text=cues[i].text;p.classList.add('nd-now');p.textContent='';F.words=wordsOf(text);F.k=-1;let pos=0;
+      F.spans=F.words.map(w=>{if(w.s>pos)p.appendChild(document.createTextNode(text.slice(pos,w.s)));const sp=el('span',null,text.slice(w.s,w.e));p.appendChild(sp);pos=w.e;return sp});
+      if(!F.free)p.scrollIntoView({block:'center',behavior:jump?'auto':'smooth'})}
+    const c=cues[i],ws=F.words;let k=ws.length;
+    if(wbwOn&&ws.length&&c.end>c.start){const goal=Math.max(0,Math.min(1,(t-c.start)/(c.end-c.start)))*ws.total;k=0;while(k<ws.length-1&&ws[k].b<=goal)k++}
+    if(k!==F.k){F.k=k;F.spans.forEach((sp,n)=>{sp.className=n<k?'nd-said':n===k?'nd-word':''})}}
+  on(document,'visibilitychange',()=>{if(F.open&&!document.hidden){keepAwake();setTimeout(askSync,1500)}});
+  on(W,'keydown',e=>{if(F.open&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();closeFollow()}},true);
+  // ---- Nutty's own player follows the other device (and controls it), like Spotify's bar does.
+  // While another device plays, this page's paused audio element answers with the other device's position and
+  // passes play, pause and jumps on to it. So the site's bar, chapters and read-along panel all move by themselves,
+  // without playing (or downloading) anything here. Taken off again as soon as this device should play.
+  if(W.__nd.mirrorOff)try{W.__nd.mirrorOff(true)}catch(e){}
+  let M=null,ownLoad=0,holdOff=0,askedPart='';const HME=HTMLMediaElement.prototype;
+  const realPaused=a=>Object.getOwnPropertyDescriptor(HME,'paused').get.call(a);
+  const mPos=()=>{const p=M&&L.play[M.id];return p?at(p.s,p.at,Date.now()):0};
+  const fire=(a,type)=>a.dispatchEvent(new Event(type));
+  function mirrorOn(a,id){M={a:a,id:id,since:Date.now(),playing:null,wake:0};W.__nd.mirror=true;
+    const def=(k,d)=>Object.defineProperty(a,k,Object.assign({configurable:true},d));
+    def('currentTime',{get:mPos,set:v=>{if(M&&Date.now()-M.since>600)seekOn(M.id,+v||0)}});
+    def('paused',{get:()=>M&&M.tick?true:!(M&&L.play[M.id]&&L.play[M.id].s.playing)});
+    def('ended',{get:()=>false});
+    def('pause',{value:()=>{const p=M&&L.play[M.id];if(p&&p.s.playing)toggleOn(M.id)}});
+    def('play',{value:()=>{const p=M&&L.play[M.id];if(!p){mirrorOff();return a.play()}
+      if(!p.s.playing){const m=M,t0=Date.now();toggleOn(M.id);clearTimeout(m.wake);
+        // a phone that was paused in the background is asleep and can't hear us: play here instead
+        m.wake=setTimeout(()=>{const q=L.play[m.id];if(M!==m||(q&&q.heard>t0))return;q.s={...q.s,playing:false,t:Math.max(0,q.s.t)};q.at=Date.now();L.hide[m.id]=1;
+          mirrorOff();W.__nd.remote('play');ndToast(nameOf(m.id)+' didn’t answer, so it’s playing here.');paint()},5000)}
+      return Promise.resolve()}});
+    fire(a,'seeked');mirrorTick()}
+  function mirrorOff(keep){const m=M;if(!m)return;const t=mPos();clearTimeout(m.wake);M=null;W.__nd.mirror=false;
+    for(const k of ['currentTime','paused','ended','pause','play'])delete m.a[k];
+    if(!keep&&m.a.readyState>0&&t>0)try{m.a.currentTime=t}catch(e){}// stay at the same spot
+    if(m.playing&&realPaused(m.a))fire(m.a,'pause')}
+  W.__nd.mirrorOff=mirrorOff;
+  function mirrorTick(){const o=L.on&&!job()?other():null,a=M?M.a:ndAudio(),now=Date.now();
+    if(M&&(!o||o.id!==M.id||L.hide[o.id]||!a.isConnected||!realPaused(a)||a.error)){mirrorOff(!a.isConnected);return}
+    if(!o||!a||L.hide[o.id]||now<holdOff||!realPaused(a)||a.error)return;
+    const c=barProps(),tr=c&&c.track;if(!tr||tr.preview||!o.s.cid)return;
+    if(tr.chapterId!==o.s.cid){if(M)mirrorOff(true);
+      // the other device is on another part of the book that's open here: open that part too, without playing it
+      const p=o.s.playing&&askedPart!==o.s.cid&&c.chapters.find(x=>x.id===o.s.cid);
+      if(p&&!p.locked){askedPart=o.s.cid;ownLoad=now+15000;c.onPlayPart(p,{position:Math.floor(at(o.s,o.at,now)),autoplay:false})}
+      return}
+    askedPart='';
+    if(!M){if(o.s.playing&&a.readyState>0)mirrorOn(a,o.id);return}
+    if(M.playing!==o.s.playing){M.playing=o.s.playing;fire(a,M.playing?'play':'pause')}
+    if(M.playing||M.t!==o.s.t){M.t=o.s.t;M.tick=true;try{fire(a,'timeupdate')}finally{if(M)M.tick=false}}}// (a tick isn't counted as listening here)
+  // another book or part was opened here: this device is on its own again
+  on(document,'emptied',e=>{if(!e.target||e.target.tagName!=='AUDIO')return;if(M&&M.a===e.target)mirrorOff(true);if(Date.now()>ownLoad)holdOff=Date.now()+8000},true);
+  const mt=setInterval(()=>{if(!live()){clearInterval(mt);return}try{mirrorTick()}catch(e){}},250);
   // ---- the "playing on another device" strip
   function paint(){let x=document.getElementById('nd-link');const o=L.on?other():null,n=nowInfo(),j=job();
     for(const b of document.querySelectorAll('.nd-dev-btn'))b.classList.toggle('nd-on',!!(o&&o.s.playing));
     const np=document.querySelector('.nk-np,.nk-fp'),nr=np&&np.getBoundingClientRect();
     const covered=nr&&nr.width>innerWidth*.7&&nr.height>innerHeight*.6;
-    if(!o||L.hide[o.id]||(n&&n.playing&&!j)||covered||document.getElementById('nd-modal')||(ND_IOS&&isTyping(document.activeElement))){if(x)x.remove();return}
+    if(!o||L.hide[o.id]||F.open||(n&&n.playing&&!j&&!M)||covered||document.getElementById('nd-modal')||(ND_IOS&&isTyping(document.activeElement))){if(x)x.remove();return}
     if(!x){x=el('div');x.id='nd-link';x.setAttribute('role','region');x.setAttribute('aria-label','Playing on another device');
-      x.innerHTML='<img class="nd-link-art" alt="" hidden><div class="nd-link-mid"><div class="nd-link-title"></div><div class="nd-link-sub">'+DEV_ICON+'<span></span></div></div><button type="button" class="nd-link-pp"></button><button type="button" class="nd-link-here">Play here</button><button type="button" class="nd-link-x" aria-label="Hide">'+X_ICON+'</button><i class="nd-link-line"></i>';
+      x.innerHTML='<img class="nd-link-art" alt="" hidden><div class="nd-link-mid"><div class="nd-link-title"></div><div class="nd-link-sub">'+DEV_ICON+'<span></span></div></div><button type="button" class="nd-link-read">'+TEXT_ICON+'<span>Read along</span></button><button type="button" class="nd-link-pp"></button><button type="button" class="nd-link-here">Play here</button><button type="button" class="nd-link-x" aria-label="Hide">'+X_ICON+'</button><i class="nd-link-line"></i>';
       const im=x.querySelector('img');im.onerror=()=>{im.hidden=true};
-      x.querySelector('.nd-link-pp').addEventListener('click',()=>{const c=other();if(!c)return;const p=L.play[c.id],now=Date.now(),go=!p.s.playing;cmd(c.id,go?'play':'pause');p.s={...p.s,t:at(p.s,p.at,now),playing:go};p.at=now;paint()});
+      x.querySelector('.nd-link-pp').addEventListener('click',()=>{const c=other();if(c)toggleOn(c.id);paint()});
       x.querySelector('.nd-link-here').addEventListener('click',()=>{const c=other();if(c&&!job())takeFrom(c)});
+      x.querySelector('.nd-link-read').addEventListener('click',()=>{const c=other();if(c)openFollow(c.id)});
       x.querySelector('.nd-link-x').addEventListener('click',()=>{const c=other();if(c)L.hide[c.id]=1;paint()});
       document.documentElement.appendChild(x)}
     if(document.body)x.style.fontFamily=getComputedStyle(document.body).fontFamily;
@@ -651,8 +761,9 @@ if(W.__nd.linkGen!==GEN){W.__nd.linkGen=GEN;
     const now=Date.now(),t=at(o.s,o.at,now),im=x.querySelector('img');
     if(im.getAttribute('src')!==(o.s.art||null)){if(o.s.art){im.hidden=false;im.src=o.s.art}else{im.removeAttribute('src');im.hidden=true}}
     set('.nd-link-title',[o.s.book||o.s.part,o.s.chapter||(o.s.part!==o.s.book?o.s.part:'')].filter(Boolean).join(' · '));
-    set('.nd-link-sub span',innerWidth<520?fmtT(t)+(o.s.playing?' on ':' · paused on ')+nameOf(o.id):(o.s.playing?'Playing on ':'Paused on ')+nameOf(o.id)+' · '+fmtT(t)+(o.s.d?' / '+fmtT(o.s.d):''));
+    set('.nd-link-sub span',M?(innerWidth<520?'':o.s.playing?'Playing on ':'Paused on ')+nameOf(o.id):innerWidth<520?fmtT(t)+(o.s.playing?' on ':' · paused on ')+nameOf(o.id):(o.s.playing?'Playing on ':'Paused on ')+nameOf(o.id)+' · '+fmtT(t)+(o.s.d?' / '+fmtT(o.s.d):''));
     const pp=x.querySelector('.nd-link-pp'),lbl=(o.s.playing?'Pause ':'Play ')+'on '+nameOf(o.id);if(pp.title!==lbl){pp.title=lbl;pp.setAttribute('aria-label',lbl);pp.innerHTML=o.s.playing?PAUSE_ICON:PLAY_ICON}
+    x.querySelector('.nd-link-read').hidden=!o.s.cid;x.classList.toggle('nd-two',!!o.s.cid&&!M);x.classList.toggle('nd-slim',!!M);if(M&&innerWidth>=900)x.querySelector('.nd-link-read').hidden=true;
     const h=x.querySelector('.nd-link-here');h.disabled=!!j;set('.nd-link-here',j?'Moving…':'Play here');
     x.querySelector('.nd-link-line').style.width=(o.s.d?Math.min(100,t/o.s.d*100):0)+'%';
     // sit just above whatever the site keeps at the bottom (player bar, tab bar)
@@ -661,8 +772,9 @@ if(W.__nd.linkGen!==GEN){W.__nd.linkGen=GEN;
   // ---- devices menu and window
   W.__nd.devMenu=anchor=>{if(!L.on){openDevices();return}
     const items=[],all=devs(),n=nowInfo(),o=other();
-    items.push({note:n&&n.playing?'Playing on this device':o&&o.s.playing?'Playing on '+nameOf(o.id):'Nothing is playing'});
+    items.push({note:n&&n.playing&&!M?'Playing on this device':o&&o.s.playing?'Playing on '+nameOf(o.id):'Nothing is playing'});
     if(o)items.push({label:'Play here',hint:'from '+nameOf(o.id),run:()=>takeFrom(o)});
+    if(o&&o.s.cid)items.push({label:'Read along',hint:'follows '+nameOf(o.id),run:()=>openFollow(o.id)});
     if(mine())for(const id of Object.keys(all))items.push({label:'Play on '+all[id].name,run:()=>sendTo(id)});
     items.push({sep:1},{label:'Manage devices…',run:openDevices});popMenu(anchor,'Devices',items)};
   let box=null;
@@ -703,7 +815,7 @@ if(W.__nd.linkGen!==GEN){W.__nd.linkGen=GEN;
   L.synced=false;setTimeout(tick,0)}
 // ---------- app notifications inside Nutty's own notifications panel and /notifications page ----------
 // What's new, by version (shown once when the app updates).
-const ND_NOTES={'1.7.0':'Link your computer and iPhone (Account > Devices) to see what’s playing on the other one and move it over with Play here.','1.6.14':'Voice assistants on this computer, like Nicole, can start, resume and pause your books.','1.6.12':'iPhone: Siri. Say “Hey Siri, play <book> in Nutty” or “Hey Siri, resume Nutty”.','1.6.11':'iPhone: linking Discord no longer closes the app.','1.6.10':'iPhone: fixes the app closing after you link Discord.','1.6.9':'iPhone: the app’s settings (Discord status, sleep timer, stats) are now at the top of the Account tab.','1.6.8':'iPhone and iPad: the word-by-word highlight now shows in the full-screen player, and the app’s settings are on the Account tab.','1.6.7':'iPhone and iPad: read-along highlights each word as it’s read, and the lock screen, Control Center and headphone buttons can start a book again after it’s been paused for a while.','1.6.6':'Closing the window now keeps the app running in the tray (Quit is in the tray menu). You can also have it start with your computer, straight into the tray.','1.6.5':'Updates that only change how the app looks and works inside the window now apply while you listen, without restarting.','1.6.4':'App notifications (updates, sleep timer) now show up here, in Nutty’s own notifications, instead of popping up on your desktop.'};
+const ND_NOTES={'1.7.1':'While your other device plays, the player bar and read-along here now follow it and control it. No book open here? Tap Read along on the “Playing on” bar.','1.7.0':'Link your computer and iPhone (Account > Devices) to see what’s playing on the other one and move it over with Play here.','1.6.14':'Voice assistants on this computer, like Nicole, can start, resume and pause your books.','1.6.12':'iPhone: Siri. Say “Hey Siri, play <book> in Nutty” or “Hey Siri, resume Nutty”.','1.6.11':'iPhone: linking Discord no longer closes the app.','1.6.10':'iPhone: fixes the app closing after you link Discord.','1.6.9':'iPhone: the app’s settings (Discord status, sleep timer, stats) are now at the top of the Account tab.','1.6.8':'iPhone and iPad: the word-by-word highlight now shows in the full-screen player, and the app’s settings are on the Account tab.','1.6.7':'iPhone and iPad: read-along highlights each word as it’s read, and the lock screen, Control Center and headphone buttons can start a book again after it’s been paused for a while.','1.6.6':'Closing the window now keeps the app running in the tray (Quit is in the tray menu). You can also have it start with your computer, straight into the tray.','1.6.5':'Updates that only change how the app looks and works inside the window now apply while you listen, without restarting.','1.6.4':'App notifications (updates, sleep timer) now show up here, in Nutty’s own notifications, instead of popping up on your desktop.'};
 const vcmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d<0?-1:1}return 0};
 const ago=t=>{const s=Math.max(0,(Date.now()-t)/1000);if(s<60)return 'Just now';if(s<3600)return Math.floor(s/60)+'m ago';if(s<86400)return Math.floor(s/3600)+'h ago';return Math.floor(s/86400)+'d ago'};
 if(W.__nd.notesGen!==GEN){W.__nd.notesGen=GEN;const KEY='nd:notes';

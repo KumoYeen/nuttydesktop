@@ -1,9 +1,9 @@
 {
-  "version": "1.7.0",
-  "bundle": "app-1.7.0.bundle",
-  "sha256": "4e866d348e4aeb5454cdb70ba32bda0f14ec5db5a5505ba3143b82feb426191c",
+  "version": "1.7.1",
+  "bundle": "app-1.7.1.bundle",
+  "sha256": "3d07bce893e86e3fd9243565c7263b7008e7a58bdce8dd5a6fe83088541de57a",
   "minBoot": 1,
-  "notes": "Link your computer and iPhone to see what's playing on the other one and move it over.",
+  "notes": "The player bar and read-along now follow and control the book playing on your other device.",
   "date": "2026-12-27",
   "page": "https://github.com/KumoYeen/nuttydesktop/releases"
 }

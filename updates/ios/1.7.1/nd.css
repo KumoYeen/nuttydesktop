@@ -191,3 +191,59 @@ html::-webkit-scrollbar{display:none !important;width:0 !important}
 #nd-app-card .nd-app-card-row{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:48px;padding:10px 12px;border:0;border-radius:10px;background:none;color:var(--ink-0,#fafafa);font-size:16px;text-align:left}
 #nd-app-card .nd-app-card-row:active{background:var(--press-fill,#ffffff1a)}
 #nd-app-card .nd-app-card-row small{color:var(--ink-3,#808080);font-size:12px}
+/* playing on another device */
+#nd-link{position:fixed;left:50%;transform:translateX(-50%);z-index:2147482000;display:flex;align-items:center;gap:10px;box-sizing:border-box;width:min(600px,calc(100vw - 16px));padding:8px 8px 9px;border-radius:12px;overflow:hidden;background:rgba(32,32,32,.97);border:1px solid rgba(255,255,255,.12);box-shadow:0 10px 30px rgba(0,0,0,.5);color:#fff;-webkit-app-region:no-drag}
+#nd-link [hidden]{display:none}
+.nd-link-art{width:42px;height:42px;border-radius:6px;object-fit:cover;flex:none}
+.nd-link-mid{flex:1;min-width:0;padding-left:2px}
+.nd-link-title{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nd-link-sub{display:flex;align-items:center;gap:6px;margin-top:2px;font-size:12px;color:rgba(255,255,255,.7);font-variant-numeric:tabular-nums}
+.nd-link-sub svg{width:14px;height:14px;flex:none}
+.nd-link-sub span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nd-link-pp,.nd-link-x{width:40px;height:40px;flex:none;border:0;border-radius:50%;background:transparent;color:#fff;display:grid;place-items:center;padding:0;cursor:pointer}
+.nd-link-x{width:30px;margin-left:-4px;color:rgba(255,255,255,.6)}
+.nd-link-pp:hover,.nd-link-x:hover{background:rgba(255,255,255,.1)}
+.nd-link-here{flex:none;height:36px;padding:0 14px;border:0;border-radius:999px;background:#fff;color:#111;font:inherit;font-size:13.5px;font-weight:700;white-space:nowrap;cursor:pointer}
+.nd-link-here:disabled{opacity:.6;cursor:default}
+#nd-link button:focus-visible,.nd-dev-act:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.nd-link-line{position:absolute;left:0;bottom:0;height:2px;background:#fff}
+.nd-bar-btn.nd-dev-btn.nd-on{color:#fff;background:rgba(255,255,255,.1)}
+.nd-dev-p{margin:12px 0;font-size:13.5px;line-height:1.5;color:rgba(255,255,255,.65)}
+.nd-dev-err{color:#ff9c9c}
+.nd-dev-row,.nd-dev-form{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 4px}
+.nd-dev-act{min-height:42px;padding:0 18px;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:transparent;color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.nd-dev-main{background:#fff;border-color:#fff;color:#111}
+.nd-dev-form input{flex:1;min-width:0;height:42px;box-sizing:border-box;padding:0 14px;border:1px solid rgba(255,255,255,.25);border-radius:10px;background:rgba(255,255,255,.06);color:#fff;font:600 17px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase}
+.nd-dev-code{margin:16px 0 4px;padding:16px 8px;border-radius:12px;background:rgba(255,255,255,.07);text-align:center;font:700 clamp(19px,6vw,28px) ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;user-select:all;-webkit-user-select:all}
+.nd-dev-item{display:flex;align-items:center;gap:14px;padding:10px 0}
+.nd-dev-item b,.nd-dev-item small{display:block}
+.nd-dev-item b{font-size:15px;font-weight:600}
+.nd-dev-item small{margin-top:2px;font-size:12.5px;color:rgba(255,255,255,.6)}
+.nd-link-read{flex:none;display:flex;align-items:center;gap:7px;height:36px;padding:0 14px 0 12px;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:transparent;color:#fff;font:inherit;font-size:13.5px;font-weight:600;white-space:nowrap;cursor:pointer}
+.nd-link-read:hover{background:rgba(255,255,255,.1)}
+@media (max-width:519px){#nd-link{gap:4px;padding-left:12px}.nd-link-art{display:none}.nd-link-x{margin-left:0}
+  #nd-link.nd-two{flex-wrap:wrap;row-gap:8px}#nd-link.nd-two .nd-link-mid{flex:1 1 calc(100% - 50px)}#nd-link.nd-two .nd-link-x{order:1}#nd-link.nd-two .nd-link-read,#nd-link.nd-two .nd-link-pp,#nd-link.nd-two .nd-link-here{order:2}#nd-link.nd-two .nd-link-pp{margin-left:auto}}
+/* read along with the other device */
+#nd-follow{position:fixed;inset:0;z-index:2147482500;display:flex;flex-direction:column;background:#0c0c0c;color:#fff;-webkit-app-region:no-drag}
+#nd-follow [hidden]{display:none}
+.nd-fo-head{display:flex;align-items:center;gap:12px;padding:14px 12px 12px 20px;border-bottom:1px solid rgba(255,255,255,.08)}
+html:not(.nd-mac) .nd-fo-head{padding-right:calc(12px + var(--nd-fo-gap,0px))}
+.nd-fo-mid{flex:1;min-width:0}
+.nd-fo-head .nd-link-title{font-size:16px}
+.nd-fo-head .nd-link-sub{font-size:13px}
+.nd-fo-lines{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:35vh max(22px,calc(50vw - 420px));-webkit-overflow-scrolling:touch}
+.nd-fo-line{margin:0 0 14px;font-size:clamp(20px,2.2vw + 12px,28px);line-height:1.45;font-weight:600;color:rgba(255,255,255,.38);cursor:pointer}
+.nd-fo-line .nd-said,.nd-fo-line .nd-word{color:#fff}
+.nd-fo-line .nd-word{background:rgba(255,255,255,.18);border-radius:5px;box-shadow:0 0 0 3px rgba(255,255,255,.18)}
+.nd-fo-line.nd-now{color:rgba(255,255,255,.62)}
+.nd-fo-msg{text-align:center;font-size:15px;color:rgba(255,255,255,.65)}
+.nd-fo-back{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);height:38px;padding:0 18px;border:0;border-radius:999px;background:#fff;color:#111;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
+.nd-fo-foot{display:flex;align-items:center;justify-content:center;gap:12px;padding:12px 16px 14px;border-top:1px solid rgba(255,255,255,.08)}
+.nd-fo-foot .nd-fo-pp{width:48px;height:48px;background:rgba(255,255,255,.12)}
+.nd-fo-skip{width:48px;height:44px;border:0;border-radius:999px;background:transparent;color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.nd-fo-foot .nd-link-here{height:42px;padding:0 20px;margin-left:8px}
+#nd-follow button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+/* Nutty's own bar follows the other device: only say which one it is */
+#nd-link.nd-slim{width:auto;max-width:calc(100vw - 16px);padding:6px 6px 6px 14px;border-radius:999px}
+#nd-link.nd-slim .nd-link-art,#nd-link.nd-slim .nd-link-title,#nd-link.nd-slim .nd-link-pp,#nd-link.nd-slim .nd-link-line{display:none}
+#nd-link.nd-slim .nd-link-sub{margin:0;font-size:13px}
